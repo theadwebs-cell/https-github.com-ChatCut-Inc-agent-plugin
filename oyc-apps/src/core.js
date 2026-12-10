@@ -5,7 +5,7 @@ var OYC={
   PHONE:'9866689196',
   EMAIL:'support@onyourcall.in',
   LOGO:'https://media.flexifunnels.io/33238/images/image_wlhdndac.jpg',
-  APP:'https://onyourcall.in/oyc-app',
+  APP:'https://onyourcall.in/',
   PARTNER:'https://onyourcall.in/oyc-partner',
   ADMIN:'https://onyourcall.in/oyc-admin',
   PRIVACY:'https://onyourcall.in/privacy',
