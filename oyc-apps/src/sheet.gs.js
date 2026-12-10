@@ -1,7 +1,7 @@
 
 /* ================= Google Sheet storage ================= */
 var OYC_TABLES={
-  bookings:['id','created','source','status','name','phone','address','landmark','lat','lng','category','items','total','date','slot','notes','payMode','partnerId','partnerName','partnerPhone','otp','amountPaid','rating','review','adminNotes','updated','history'],
+  bookings:['id','created','source','status','name','phone','address','landmark','lat','lng','category','items','total','date','slot','notes','payMode','partnerId','partnerName','partnerPhone','otp','amountPaid','rating','review','adminNotes','updated','history','refundAmount','refundMode','refundRef','refundReason','refundedAt'],
   partners:['id','name','phone','pin','skills','zone','status','online','joined','notes','aadhaar','photo','aadhaarFront','aadhaarBack'],
   services:['id','category','subcategory','name','price','duration','details','active'],
   devices:['token','role','key','platform','updated']

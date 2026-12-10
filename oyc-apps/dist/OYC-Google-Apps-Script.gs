@@ -113,6 +113,15 @@ function oycHandle(db,req){
       else{b.partnerId='';b.partnerName='';b.partnerPhone='';oycHist(b,'Pending','admin unassigned')}}
     ['date','slot','address','landmark','notes','adminNotes','total','payMode','name'].forEach(function(k){if(f[k]!==undefined)b[k]=f[k]});
     if(f.status&&f.status!==b.status){oycHist(b,f.status,'admin');custNote(b,f.status);if(f.status==='Cancelled'&&b.partnerId)note('partner',b.partnerId,'Job cancelled','Job '+b.id+' ('+svcs(b)+') was cancelled.',PART)}b.updated=oycNow();return oycOk(oycPub(b),['bookings'])}
+  case 'adminRefund': {if(!isAdmin())return oycErr('Wrong admin PIN');var b=findB(req.id);if(!b)return oycErr('Booking not found');
+    var amt=Math.round(Number(req.amount)||0),max=Number(b.amountPaid)||Number(b.total)||0;
+    if(req.undo){if(!b.refundAmount)return oycErr('No refund to remove');oycHist(b,'Refund removed','admin');['refundAmount','refundMode','refundRef','refundReason','refundedAt'].forEach(function(k){b[k]=''});b.updated=oycNow();return oycOk(oycPub(b),['bookings'])}
+    if(amt<=0)return oycErr('Enter the refund amount');if(max&&amt>max)return oycErr('Refund cannot be more than '+max);
+    if(!req.mode)return oycErr('Choose how the refund was paid');
+    b.refundAmount=amt;b.refundMode=String(req.mode);b.refundRef=String(req.ref||'');b.refundReason=String(req.reason||'');b.refundedAt=oycNow();
+    oycHist(b,'Refunded ₹'+amt,'admin · '+b.refundMode);
+    note('customer',oycDigits(b.phone),'Refund processed','₹'+amt+' has been refunded for booking '+b.id+' via '+b.refundMode+'.',CUST+'#b='+b.id);
+    b.updated=oycNow();return oycOk(oycPub(b),['bookings'])}
   case 'adminSavePartner': {if(!isAdmin())return oycErr('Wrong admin PIN');var p=req.partner||{};
     if(!p.name||oycDigits(p.phone).length!==10)return oycErr('Partner needs a name and 10-digit mobile');
     var ex=p.id?findP(p.id):null;
@@ -134,7 +143,7 @@ function oycHandle(db,req){
 
 /* ================= Google Sheet storage ================= */
 var OYC_TABLES={
-  bookings:['id','created','source','status','name','phone','address','landmark','lat','lng','category','items','total','date','slot','notes','payMode','partnerId','partnerName','partnerPhone','otp','amountPaid','rating','review','adminNotes','updated','history'],
+  bookings:['id','created','source','status','name','phone','address','landmark','lat','lng','category','items','total','date','slot','notes','payMode','partnerId','partnerName','partnerPhone','otp','amountPaid','rating','review','adminNotes','updated','history','refundAmount','refundMode','refundRef','refundReason','refundedAt'],
   partners:['id','name','phone','pin','skills','zone','status','online','joined','notes','aadhaar','photo','aadhaarFront','aadhaarBack'],
   services:['id','category','subcategory','name','price','duration','details','active'],
   devices:['token','role','key','platform','updated']

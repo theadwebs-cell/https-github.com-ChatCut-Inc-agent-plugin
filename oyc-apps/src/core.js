@@ -11,7 +11,7 @@ var OYC={
   PRIVACY:'https://onyourcall.in/privacy',
   /* Categories customers can book right now (others are hidden, not deleted). Add ids to bring them back:
      salonw, salonm, clean, pest, elec, plumb, carp, ac, paint */
-  LIVE_CATS:['ac'],
+  LIVE_CATS:['ac','elec','plumb'],/* shown in this order */
   /* Store links – set the *_LIVE flags to true once each app is published */
   PLAY_URL:'https://play.google.com/store/apps/details?id=in.onyourcall.app',PLAY_LIVE:false,
   IOS_URL:'',IOS_LIVE:false

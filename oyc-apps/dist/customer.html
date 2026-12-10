@@ -86,6 +86,7 @@ body{background:#f2f2f2}
 .cat{display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;font-size:12px;line-height:1.25;cursor:pointer;font-weight:500}
 .cat .ci{width:64px;height:64px;border-radius:14px;background:var(--goldbg);display:grid;place-items:center;color:var(--ink)}
 .cat .ci svg{color:var(--gold2)}
+.cat .ci{position:relative}.cat.soon{opacity:.55}.cat.soon .ci{filter:grayscale(1)}.cat .ci em{position:absolute;top:-6px;right:-6px;background:#111;color:#f0d79f;font-style:normal;font-size:9px;font-weight:700;padding:2px 6px;border-radius:8px;letter-spacing:.03em}
 .hs{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 16px 4px;scrollbar-width:none}
 .hs::-webkit-scrollbar{display:none}
 .banner{flex:0 0 86%;scroll-snap-align:start;border-radius:16px;overflow:hidden;position:relative;height:170px;cursor:pointer;background:#222}
@@ -484,6 +485,15 @@ function oycHandle(db,req){
       else{b.partnerId='';b.partnerName='';b.partnerPhone='';oycHist(b,'Pending','admin unassigned')}}
     ['date','slot','address','landmark','notes','adminNotes','total','payMode','name'].forEach(function(k){if(f[k]!==undefined)b[k]=f[k]});
     if(f.status&&f.status!==b.status){oycHist(b,f.status,'admin');custNote(b,f.status);if(f.status==='Cancelled'&&b.partnerId)note('partner',b.partnerId,'Job cancelled','Job '+b.id+' ('+svcs(b)+') was cancelled.',PART)}b.updated=oycNow();return oycOk(oycPub(b),['bookings'])}
+  case 'adminRefund': {if(!isAdmin())return oycErr('Wrong admin PIN');var b=findB(req.id);if(!b)return oycErr('Booking not found');
+    var amt=Math.round(Number(req.amount)||0),max=Number(b.amountPaid)||Number(b.total)||0;
+    if(req.undo){if(!b.refundAmount)return oycErr('No refund to remove');oycHist(b,'Refund removed','admin');['refundAmount','refundMode','refundRef','refundReason','refundedAt'].forEach(function(k){b[k]=''});b.updated=oycNow();return oycOk(oycPub(b),['bookings'])}
+    if(amt<=0)return oycErr('Enter the refund amount');if(max&&amt>max)return oycErr('Refund cannot be more than '+max);
+    if(!req.mode)return oycErr('Choose how the refund was paid');
+    b.refundAmount=amt;b.refundMode=String(req.mode);b.refundRef=String(req.ref||'');b.refundReason=String(req.reason||'');b.refundedAt=oycNow();
+    oycHist(b,'Refunded ₹'+amt,'admin · '+b.refundMode);
+    note('customer',oycDigits(b.phone),'Refund processed','₹'+amt+' has been refunded for booking '+b.id+' via '+b.refundMode+'.',CUST+'#b='+b.id);
+    b.updated=oycNow();return oycOk(oycPub(b),['bookings'])}
   case 'adminSavePartner': {if(!isAdmin())return oycErr('Wrong admin PIN');var p=req.partner||{};
     if(!p.name||oycDigits(p.phone).length!==10)return oycErr('Partner needs a name and 10-digit mobile');
     var ex=p.id?findP(p.id):null;
@@ -516,7 +526,7 @@ var OYC={
   PRIVACY:'https://onyourcall.in/privacy',
   /* Categories customers can book right now (others are hidden, not deleted). Add ids to bring them back:
      salonw, salonm, clean, pest, elec, plumb, carp, ac, paint */
-  LIVE_CATS:['ac'],
+  LIVE_CATS:['ac','elec','plumb'],/* shown in this order */
   /* Store links – set the *_LIVE flags to true once each app is published */
   PLAY_URL:'https://play.google.com/store/apps/details?id=in.onyourcall.app',PLAY_LIVE:false,
   IOS_URL:'',IOS_LIVE:false
@@ -764,23 +774,24 @@ function needLogin(then){if(user)return true;window._afterLogin=then;$('#lgPhone
 function svcImg(s){return svcPic(s)}
 function miniCard(s){return '<div class="mini" onclick="openCat(\''+s.cat+'\',\''+s.sub+'\')"><img src="'+svcImg(s)+'" alt="'+esc(s.name)+'" loading="lazy"><b>'+esc(s.name)+'</b><span>'+priceLabel(s)+'</span></div>'}
 function renderHome(){
-  var live=CATS.filter(function(c){return catLive(c.id)}),vis=SERVICES.filter(function(s){return !s.off&&catLive(s.cat)});
+  var live=(OYC.LIVE_CATS?OYC.LIVE_CATS.map(function(id){return CATS.filter(function(c){return c.id===id})[0]}):CATS).filter(Boolean),vis=SERVICES.filter(function(s){return !s.off&&catLive(s.cat)});
   if(live.length===1){var c0=live[0],subs=[];vis.forEach(function(s){if(subs.indexOf(s.sub)<0)subs.push(s.sub)});
     $('#catGrid').innerHTML=subs.map(function(sb){var icon=/repair/i.test(sb)?'plumb':/visit/i.test(sb)?'pin':c0.id;return '<div class="cat" onclick="openCat(\''+c0.id+'\',\''+esc(sb)+'\')"><div class="ci">'+ic(icon,30,1.7)+'</div>'+esc(sb)+'</div>'}).join('')+'<div class="cat" onclick="openCat(\''+c0.id+'\')"><div class="ci">'+ic('grid',30,1.7)+'</div>All '+esc(c0.short)+'</div>';}
-  else $('#catGrid').innerHTML=live.map(function(c){return '<div class="cat" onclick="openCat(\''+c.id+'\')"><div class="ci">'+ic(c.id,30,1.7)+'</div>'+esc(c.short)+'</div>'}).join('');
-  var bn=[['ac','Summer ready','AC service starting at '+rupee(svcOf('ac1').price),IMG.ac,'AC'],['ac','Repairs at home','Fridge, washing machine & more from '+rupee(svcOf('ac6').price),svcPic(svcOf('ac6')),'Repair'],['ac','Installation','Split AC installation by experts',svcPic(svcOf('ac4')),'AC'],['clean','Deep clean','Bathroom cleaning from '+rupee(svcOf('cl1').price),IMG.clean],['salonw','Salon at home','Waxing, facials & spa at your doorstep',IMG.salonw],['salonm','Men’s grooming','Haircut at home from '+rupee(svcOf('sm1').price),IMG.salonm],['paint','Painting','Free inspection & written quote',IMG.paint]].filter(function(b){return catLive(b[0])});
+  else $('#catGrid').innerHTML=live.map(function(c){return '<div class="cat" onclick="openCat(\''+c.id+'\')"><div class="ci">'+ic(c.id,30,1.7)+'</div>'+esc(c.short)+'</div>'}).join('')+CATS.filter(function(c){return !catLive(c.id)}).map(function(c){return '<div class="cat soon" onclick="soon(\''+c.id+'\')"><div class="ci">'+ic(c.id,30,1.7)+'<em>Soon</em></div>'+esc(c.short)+'</div>'}).join('');
+  var bn=[['ac','Summer ready','AC service starting at '+rupee(svcOf('ac1').price),IMG.ac,'AC'],['ac','Repairs at home','Fridge, washing machine & more from '+rupee(svcOf('ac6').price),svcPic(svcOf('ac6')),'Repair'],['ac','Installation','Split AC installation by experts',svcPic(svcOf('ac4')),'AC'],['elec','Electrician','Fan, switch & light work from '+rupee(svcOf('el1').price),svcPic(svcOf('el2'))],['plumb','Plumber','Tap & leakage repair from '+rupee(svcOf('pl1').price),svcPic(svcOf('pl3'))],['clean','Deep clean','Bathroom cleaning from '+rupee(svcOf('cl1').price),IMG.clean],['salonw','Salon at home','Waxing, facials & spa at your doorstep',IMG.salonw],['salonm','Men’s grooming','Haircut at home from '+rupee(svcOf('sm1').price),IMG.salonm],['paint','Painting','Free inspection & written quote',IMG.paint]].filter(function(b){return catLive(b[0])});
   $('#banners').innerHTML=bn.map(function(b){return '<div class="banner" onclick="openCat(\''+b[0]+'\''+(b[4]?',\''+b[4]+'\'':'')+')"><img src="'+b[3]+'" alt="'+esc(b[2])+'"><div class="ov"><small>'+b[1]+'</small><b>'+b[2]+'</b><i>Book now</i></div></div>'}).join('');
-  var mb=['ac1','ac2','ac6','ac7','ac3','ac8','cl1','sm1','sw1','el2','pl4','pc1'].map(svcOf).filter(function(s){return s&&!s.off&&catLive(s.cat)});if(mb.length<4)mb=vis.slice(0,8);
+  var mb=['ac1','ac6','el2','pl4','ac2','ac7','el1','pl1','ac3','ac8','cl1','sm1','sw1','el2','pl4','pc1'].map(svcOf).filter(function(s){return s&&!s.off&&catLive(s.cat)});if(mb.length<4)mb=vis.slice(0,8);
   $('#mostBooked').innerHTML=mb.slice(0,8).map(miniCard).join('');
   var rows;if(live.length===1){var sbs=[];vis.forEach(function(s){if(sbs.indexOf(s.sub)<0)sbs.push(s.sub)});rows=sbs.slice(0,3).map(function(sb){return [(/repair/i.test(sb)?'Appliance repair':sb+' services'),vis.filter(function(s){return s.sub===sb})]})}
-  else rows=[['Salon for Women',vis.filter(function(s){return s.cat==='salonw'})],['Cleaning & pest control',vis.filter(function(s){return s.cat==='clean'||s.cat==='pest'})],['Home repairs',vis.filter(function(s){return ['elec','plumb','carp'].indexOf(s.cat)>=0})]];
+  else rows=live.slice(0,3).map(function(c){return [c.name,vis.filter(function(s){return s.cat===c.id})]});
   ['rowSalon','rowClean','rowRepair'].forEach(function(id,k){var el=$('#'+id),r=rows[k],hd=el.previousElementSibling;if(!r||!r[1].length){el.style.display='none';hd.style.display='none';return}
     el.style.display='';hd.style.display='';hd.querySelector('h3').textContent=r[0];el.innerHTML=r[1].map(miniCard).join('')});
   var a=addrs[selAddr];$('#dLoc').textContent=a?a.tag+' – '+a.address:'Select location';$('#locLabel').textContent=a?a.tag:'Select location';$('#locText').textContent=a?a.address:'Tap to add your service address';
   $('#helpWa').innerHTML=WA_SVG+'Chat';$('#helpWa').href=waLink(OYC.WA,'Hi OYC, I need help with a home service.');
 }
 /* category */
-function openCat(id,sub){curCat=id;curSub=sub||'';go('cat')}
+function openCat(id,sub){if(!catLive(id))return soon(id);curCat=id;curSub=sub||'';go('cat')}
+function soon(id){toast(catOf(id).name+' is coming soon to On Your Call!')}
 function renderCat(){var c=catOf(curCat);$('#cImg').src=c.img;$('#cImg').alt=c.name;$('#cTitle').textContent=c.name;
   var list=SERVICES.filter(function(s){return s.cat===curCat&&!s.off}),subs=[];list.forEach(function(s){if(subs.indexOf(s.sub)<0)subs.push(s.sub)});subs.sort(function(x,y){return (y==='Visit')-(x==='Visit')});
   $('#cSubs').innerHTML=subs.map(function(x){return '<span class="chip'+(x===curSub?' on':'')+'" onclick="jumpSub(\''+esc(x)+'\')">'+esc(x)+'</span>'}).join('');
@@ -883,7 +894,7 @@ function drawDetail(){var b=detail;if(!b||!b.items){$('#bdBody').innerHTML='<div
   if(b.partnerName&&!canc)h+='<div class="card row" style="margin-bottom:12px"><div style="width:46px;height:46px;border-radius:50%;background:var(--goldbg);display:grid;place-items:center;font-weight:800;color:var(--gold2)">'+esc(b.partnerName.charAt(0))+'</div><div class="grow"><b>'+esc(b.partnerName)+'</b><div class="muted">Your OYC professional</div></div><a class="btn line sm" href="tel:'+esc(b.partnerPhone)+'">'+ic('phone',16)+'Call</a></div>';
   if(!canc&&b.status!=='Completed')h+='<div class="card" style="text-align:center;margin-bottom:12px"><b>Start code</b><p class="muted" style="margin:4px 0 12px">Share with the professional when they arrive</p><div class="otp">'+String(b.otp).split('').map(function(d){return '<span>'+d+'</span>'}).join('')+'</div></div>';
   if(!canc){h+='<div class="card" style="margin-bottom:12px"><b style="display:block;margin-bottom:12px">Booking status</b><div class="tl">'+STATUS_FLOW.map(function(s,i){var hs=(b.history||[]).filter(function(x){return x.s===s}).pop();return '<div class="s '+(i<idx||b.status==='Completed'&&i===idx?'done':i===idx?'now':'')+'"><b>'+esc(STATUS_LABEL[s])+'</b><span class="muted small">'+(hs?fmtTime(hs.t):'')+'</span></div>'}).join('')+'</div></div>'}
-  h+='<div class="card" style="margin-bottom:12px"><b style="display:block;margin-bottom:8px">Payment summary</b>'+(b.items||[]).map(function(i){return '<div class="sumrow"><span>'+esc(i.name)+' × '+i.qty+'</span><span>'+(i.price?rupee(i.price*i.qty):'Free')+'</span></div>'}).join('')+'<div class="sumrow t"><span>'+(b.status==='Completed'?'Amount paid':'Total')+'</span><span>'+rupee(b.amountPaid||b.total)+'</span></div><div class="muted small">'+esc(b.payMode)+'</div></div>';
+  h+='<div class="card" style="margin-bottom:12px"><b style="display:block;margin-bottom:8px">Payment summary</b>'+(b.items||[]).map(function(i){return '<div class="sumrow"><span>'+esc(i.name)+' × '+i.qty+'</span><span>'+(i.price?rupee(i.price*i.qty):'Free')+'</span></div>'}).join('')+'<div class="sumrow t"><span>'+(b.status==='Completed'?'Amount paid':'Total')+'</span><span>'+rupee(b.amountPaid||b.total)+'</span></div><div class="muted small">'+esc(b.payMode)+'</div>'+(b.refundAmount?'<div class="sumrow" style="color:#c0392b;font-weight:700;margin-top:8px"><span>Refunded via '+esc(b.refundMode)+'</span><span>'+rupee(b.refundAmount)+'</span></div><div class="muted small">'+fmtTime(b.refundedAt)+(b.refundRef?' · Ref '+esc(b.refundRef):'')+'</div>':'')+'</div>';
   h+='<div class="card" style="margin-bottom:12px"><b style="display:block;margin-bottom:8px">Service address</b><div class="small" style="margin-bottom:10px">'+esc(b.address)+(b.landmark?' · '+esc(b.landmark):'')+'</div><iframe class="map" src="'+mapEmbed(b)+'" loading="lazy" title="Map"></iframe></div>';
   if(b.status==='Completed'){h+='<div class="card" style="margin-bottom:12px"><b>'+(b.rating?'Your rating':'Rate your experience')+'</b><div class="stars" id="rStars" style="margin:10px 0">'+[1,2,3,4,5].map(function(n){return '<button class="'+(n<=(b.rating||0)?'on':'')+'" onclick="setStars('+n+')">'+ic('star',30,1.5)+'</button>'}).join('')+'</div>'+(b.rating?'<p class="small">'+esc(b.review||'')+'</p>':'<textarea class="inp" id="rText" placeholder="Tell us about the service (optional)"></textarea><button class="btn block" style="margin-top:10px" onclick="sendRating(this)">Submit rating</button>')+'</div>'}
   h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 30px"><a class="btn wa" href="'+waLink(OYC.WA,'Hi OYC, I need help with booking '+b.id+'.')+'" target="_blank" rel="noopener">'+WA_SVG+'Help</a>'+(['Pending','Assigned','Accepted'].indexOf(b.status)>=0?'<button class="btn line" style="color:var(--bad)" onclick="cancelB(this)">Cancel booking</button>':'<a class="btn line" href="tel:'+OYC.PHONE+'">'+ic('phone',16)+'Call OYC</a>')+'</div>';
