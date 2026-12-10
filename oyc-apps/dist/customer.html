@@ -385,6 +385,12 @@ function oycHist(b,s,by){b.history=b.history||[];b.history.push({s:s,t:oycNow(),
 
 function oycHandle(db,req){
   db.bookings=db.bookings||[];db.partners=db.partners||[];db.settings=db.settings||{};db.devices=db.devices||[];db._notify=[];db.tracking=db.tracking||{};
+  function areaOf(b){var p=String(b.address||'').split(',').map(function(x){return x.trim()}).filter(Boolean);return p.length>2?p.slice(-3,-1).join(', '):(p.slice(-2).join(', ')||'Hyderabad')}
+  function zoneHit(p,b){var z=String(p.zone||'').toLowerCase().split(/[,\/;]| and /).map(function(x){return x.trim()}).filter(function(x){return x.length>2&&x!=='hyderabad'&&x!=='secunderabad'});
+    if(!z.length)return true;var a=(String(b.address||'')+' '+String(b.landmark||'')).toLowerCase();return z.some(function(t){return a.indexOf(t)>=0})}
+  function skillHit(p,b){var AC=/ac & (appliance repair|repair services)/g,sk=String(p.skills||'').toLowerCase().replace(AC,'ac-repair');return String(b.category||'').toLowerCase().replace(AC,'ac-repair').split(',').some(function(c){c=c.trim();return c&&sk.indexOf(c)>=0})}
+  function fits(p,b){return p.status==='Active'&&skillHit(p,b)&&zoneHit(p,b)}
+  function openOut(b){return {id:b.id,status:b.status,category:b.category,items:(b.items||[]).map(function(i){return {name:i.name,qty:i.qty,price:i.price}}),total:b.total,date:b.date,slot:b.slot,area:areaOf(b),created:b.created}}
   function trackOut(b){var t=db.tracking[b.id];return {id:b.id,status:b.status,partnerName:b.partnerName,partnerPhone:b.partnerPhone,lat:b.lat,lng:b.lng,address:b.address,loc:(b.status==='On the way'&&t)?t:null}}
   function note(role,key,title,body,url){if(key)db._notify.push({role:role,key:String(key),title:title,body:body,url:url||''})}
   function svcs(b){return (b.items||[]).map(function(i){return i.name}).join(', ')}
@@ -409,7 +415,9 @@ function oycHandle(db,req){
       notes:String(b.notes||'').slice(0,500),payMode:b.payMode||'Pay after service',status:'Pending',
       partnerId:'',partnerName:'',partnerPhone:'',otp:String(Math.floor(1000+Math.random()*9000)),
       amountPaid:'',rating:'',review:'',adminNotes:b.adminNotes||'',updated:oycNow(),history:[]};
-    oycHist(nb,'Pending',by);db.bookings.push(nb);return oycOk(oycPub(nb),['bookings'])
+    oycHist(nb,'Pending',by);db.bookings.push(nb);
+    db.partners.forEach(function(p){if(fits(p,nb))note('partner',p.id,'New booking near you',svcs(nb)+' in '+areaOf(nb)+' · '+when(nb)+'. Tap to accept.',PART+'#open')});
+    db._emails=db._emails||[];db._emails.push(nb);return oycOk(oycPub(nb),['bookings'])
   }
   switch(a){
   /* ---------- customer ---------- */
@@ -436,9 +444,15 @@ function oycHandle(db,req){
     if(p.status!=='Active')return oycErr(p.status==='Pending'?'Your registration is under review by OYC. We will call you.':'Your account is not active. Please contact OYC.');
     return oycOk(oycPartnerSafe(p))}
   case 'partnerJobs': {var p=authPartner();if(!p||p.status!=='Active')return oycErr('Session expired. Please log in again.');
-    return oycOk({partner:oycPartnerSafe(p),jobs:db.bookings.filter(function(b){return b.partnerId===p.id}).map(oycForPartner).reverse()})}
+    return oycOk({partner:oycPartnerSafe(p),jobs:db.bookings.filter(function(b){return b.partnerId===p.id}).map(oycForPartner).reverse(),
+      open:db.bookings.filter(function(b){return b.status==='Pending'&&!b.partnerId&&fits(p,b)}).map(openOut).reverse()})}
   case 'partnerOnline': {var p=authPartner();if(!p)return oycErr('Session expired');p.online=req.online?'yes':'no';return oycOk(oycPartnerSafe(p),['partners'])}
   case 'partnerAction': {var p=authPartner();if(!p||p.status!=='Active')return oycErr('Session expired');
+    if(req.act==='claim'){var cb=findB(req.id);if(!cb)return oycErr('Job not found');
+      if(cb.partnerId||cb.status!=='Pending')return oycErr(cb.partnerId===p.id?'You already have this job':'Sorry, another professional has already taken this job');
+      if(!fits(p,cb))return oycErr('This job is not in your services or area');
+      cb.partnerId=p.id;cb.partnerName=p.name;cb.partnerPhone=p.phone;oycHist(cb,'Accepted','partner:'+p.name+' (self-accepted)');custNote(cb,'Accepted');
+      return oycOk(oycForPartner(cb),['bookings'])}
     var b=findB(req.id);if(!b||b.partnerId!==p.id)return oycErr('Job not found');
     var act=req.act,who='partner:'+p.name;
     if(act==='accept'){if(b.status!=='Assigned')return oycErr('Job is not waiting for acceptance');oycHist(b,'Accepted',who)}
@@ -565,7 +579,7 @@ var CATS=[
  {id:'elec',name:'Electrician',short:'Electrician',img:IMG.elec},
  {id:'plumb',name:'Plumber',short:'Plumber',img:IMG.plumb},
  {id:'carp',name:'Carpenter',short:'Carpenter',img:IMG.carp},
- {id:'ac',name:'AC & Appliance Repair',short:'AC & Appliance',img:IMG.ac},
+ {id:'ac',name:'AC & Repair Services',short:'AC & Repair',img:IMG.ac},
  {id:'paint',name:'Painting & Waterproofing',short:'Painting',img:IMG.paint}
 ];
 /* Starting prices based on Urban Company Hyderabad rates (Nov 2026) — edit any time from Admin › Services & prices */
@@ -631,10 +645,11 @@ var SERVICES=[
 ].map(function(r){return {id:r[0],cat:r[1],sub:r[2],name:r[3],price:r[4],dur:r[5],pts:r[6].split('|')}});
 var SIMG={"pt3": "https://media.flexifunnels.io/33238/images/oyc-pt3_dsr5dytz.png", "pt2": "https://media.flexifunnels.io/33238/images/oyc-pt2_drbwfite.png", "pt1": "https://media.flexifunnels.io/33238/images/oyc-pt1_djkxh444.png", "ac10": "https://media.flexifunnels.io/33238/images/oyc-ac10_myecctom.png", "ac9": "https://media.flexifunnels.io/33238/images/oyc-ac9_ajhjwzmf.png", "ac8": "https://media.flexifunnels.io/33238/images/oyc-ac8_37f0dsct.png", "ac7": "https://media.flexifunnels.io/33238/images/oyc-ac7_lebpmcwi.png", "ac6": "https://media.flexifunnels.io/33238/images/oyc-ac6_wlzfo4sh.png", "ac5": "https://media.flexifunnels.io/33238/images/oyc-ac5_1cmjb5mj.png", "ac4": "https://media.flexifunnels.io/33238/images/oyc-ac4_4t5vvduw.png", "ac3": "https://media.flexifunnels.io/33238/images/oyc-ac3_bodxcjox.png", "ac2": "https://media.flexifunnels.io/33238/images/oyc-ac2_xjr5yhrt.png", "ac1": "https://media.flexifunnels.io/33238/images/oyc-ac1_flb3wyxp.png", "cp5": "https://media.flexifunnels.io/33238/images/oyc-cp5_vstpmst9.png", "cp4": "https://media.flexifunnels.io/33238/images/oyc-cp4_iarc7m5q.png", "cp3": "https://media.flexifunnels.io/33238/images/oyc-cp3_qcmcgbfe.png", "cp2": "https://media.flexifunnels.io/33238/images/oyc-cp2_t4jhrzgp.png", "cp1": "https://media.flexifunnels.io/33238/images/oyc-cp1_qrafwin0.png", "pl7": "https://media.flexifunnels.io/33238/images/oyc-pl7_j0bb03e0.png", "pl6": "https://media.flexifunnels.io/33238/images/oyc-pl6_vwmjbawo.png", "pl5": "https://media.flexifunnels.io/33238/images/oyc-pl5_d3n6y5zz.png", "pl4": "https://media.flexifunnels.io/33238/images/oyc-pl4_hjvnsy1p.png", "pl3": "https://media.flexifunnels.io/33238/images/oyc-pl3_kczqf1ia.png", "pl2": "https://media.flexifunnels.io/33238/images/oyc-pl2_7yddreao.png", "pl1": "https://media.flexifunnels.io/33238/images/oyc-pl1_u60tmlfe.png", "el7": "https://media.flexifunnels.io/33238/images/oyc-el7_wbnkvgub.png", "el6": "https://media.flexifunnels.io/33238/images/oyc-el6_clffcoah.png", "el5": "https://media.flexifunnels.io/33238/images/oyc-el5_4erdhmdt.png", "el4": "https://media.flexifunnels.io/33238/images/oyc-el4_xwmjbzfe.png", "el3": "https://media.flexifunnels.io/33238/images/oyc-el3_djtxzfc6.png", "el2": "https://media.flexifunnels.io/33238/images/oyc-el2_fii7nztt.png", "el1": "https://media.flexifunnels.io/33238/images/oyc-el1_qvhomvbv.png", "pc4": "https://media.flexifunnels.io/33238/images/oyc-pc4_pprrzzy5.png", "pc3": "https://media.flexifunnels.io/33238/images/oyc-pc3_lyuqlz4x.png", "pc2": "https://media.flexifunnels.io/33238/images/oyc-pc2_tolmdeil.png", "pc1": "https://media.flexifunnels.io/33238/images/oyc-pc1_sge3gyt3.png", "cl7": "https://media.flexifunnels.io/33238/images/oyc-cl7_2fliyqmo.png", "cl6": "https://media.flexifunnels.io/33238/images/oyc-cl6_1kipjs4h.png", "cl5": "https://media.flexifunnels.io/33238/images/oyc-cl5_hvhjooud.png", "cl4": "https://media.flexifunnels.io/33238/images/oyc-cl4_of9mwdbn.png", "cl3": "https://media.flexifunnels.io/33238/images/oyc-cl3_us3deisx.png", "cl2": "https://media.flexifunnels.io/33238/images/oyc-cl2_po4cnr7f.png", "cl1": "https://media.flexifunnels.io/33238/images/oyc-cl1_dagvgv1z.png", "sm7": "https://media.flexifunnels.io/33238/images/oyc-sm7_46glghjl.png", "sm6": "https://media.flexifunnels.io/33238/images/oyc-sm6_yhwnqr0b.png", "sm5": "https://media.flexifunnels.io/33238/images/oyc-sm5_usvx9xkq.png", "sm4": "https://media.flexifunnels.io/33238/images/oyc-sm4_xvmerqnt.png", "sm3": "https://media.flexifunnels.io/33238/images/oyc-sm3_po208yjm.png", "sm2": "https://media.flexifunnels.io/33238/images/oyc-sm2_sg3d7l59.png", "sm1": "https://media.flexifunnels.io/33238/images/oyc-sm1_mmnvoyi6.png", "sw8": "https://media.flexifunnels.io/33238/images/oyc-sw8_fg1yi1py.png", "sw7": "https://media.flexifunnels.io/33238/images/oyc-sw7_dus6eyok.png", "sw6": "https://media.flexifunnels.io/33238/images/oyc-sw6_uecbhxvc.png", "sw5": "https://media.flexifunnels.io/33238/images/oyc-sw5_7tqerbsq.png", "sw4": "https://media.flexifunnels.io/33238/images/oyc-sw4_bs62jnmt.png", "sw3": "https://media.flexifunnels.io/33238/images/oyc-sw3_hxpgauqn.png", "sw2": "https://media.flexifunnels.io/33238/images/oyc-sw2_guy0l6be.png", "sw1": "https://media.flexifunnels.io/33238/images/oyc-sw1_meqb1585.png"};
 function svcPic(s){return SIMG[s.id]||catOf(s.cat).img}
+function skillLabel(c){return c.id==='ac'?'AC & Repair Services':c.name}
 function catOf(id){for(var i=0;i<CATS.length;i++)if(CATS[i].id===id)return CATS[i];return CATS[0]}
 function svcOf(id){for(var i=0;i<SERVICES.length;i++)if(SERVICES[i].id===id)return SERVICES[i];return null}
 function applyCatalog(c){if(!c)return;var P=c.prices||{},O=c.off||{};SERVICES.forEach(function(s){if(P[s.id]!==undefined&&P[s.id]!=='')s.price=Number(P[s.id]);s.off=!!O[s.id]});if(c.wa)OYC.WA=String(c.wa).replace(/\D/g,'');
-  (c.services||[]).forEach(function(r){var id=String(r.id||'').trim();if(!id)return;var cat=null;CATS.forEach(function(k){if(k.id===String(r.category).trim()||k.name.toLowerCase()===String(r.category).trim().toLowerCase())cat=k.id});
+  (c.services||[]).forEach(function(r){var id=String(r.id||'').trim();if(!id)return;var cat=null;var rc=String(r.category).trim().toLowerCase();if(rc==='ac & appliance repair')rc='ac & repair services';CATS.forEach(function(k){if(k.id===String(r.category).trim()||k.name.toLowerCase()===rc)cat=k.id});
     var sv=svcOf(id);if(!sv){if(!cat)return;sv={id:id,cat:cat,sub:'',name:'',price:0,dur:'',pts:[]};SERVICES.push(sv)}
     if(cat)sv.cat=cat;if(r.subcategory)sv.sub=String(r.subcategory);if(r.name)sv.name=String(r.name);var pr=String(r.price).replace(/[^\d.]/g,'');if(pr!=='')sv.price=Number(pr);
     if(r.duration)sv.dur=String(r.duration);if(r.details)sv.pts=String(r.details).split('|').map(function(x){return x.trim()}).filter(Boolean);
@@ -790,8 +805,8 @@ function renderCart(){var it=cartItems();if(!it.length){$('#cartBody').innerHTML
   h+='<div class="selrow" onclick="openSlot()"><div class="ic">'+ic('clock')+'</div><div class="grow"><b>'+(slot.time?esc(fmtDate(slot.date)+', '+slot.time):'Select date & time')+'</b><div class="muted">'+(slot.time?'Professional arrives at the selected time':'Choose a convenient slot')+'</div></div><span style="color:var(--gold2);font-weight:700;font-size:13px">'+(slot.time?'Change':'Select')+'</span></div></div><div class="sep"></div>';
   h+='<div style="padding:16px 0"><h3 style="font-size:17px;margin-bottom:12px">Payment method</h3>'+['Pay after service (Cash / UPI)','UPI payment link on WhatsApp'].map(function(p){return '<div class="opt'+(p===pay?' on':'')+'" onclick="pay=\''+p+'\';renderCart()"><span class="rd"></span><div><b style="font-size:14.5px">'+p+'</b><div class="muted">'+(p.indexOf('after')>0?'Pay the professional when the job is done':'OYC sends a secure UPI link after confirming')+'</div></div></div>'}).join('')+'</div>';
   h+='<label class="lbl" style="margin-top:0">Instructions for the professional (optional)</label><textarea class="inp" id="cNotes" placeholder="e.g. Split AC 1.5 ton, 2nd floor, parking available">'+esc(store('oyc_notes')||'')+'</textarea>';
-  h+='<div style="padding:16px 0 10px"><div class="card row" style="background:var(--goldbg);border-color:#efdfb8"><span style="color:var(--gold2)">'+ic('shield',22)+'</span><div class="small">Your booking is sent to OYC and confirmed on WhatsApp. Free cancellation until a professional is on the way.</div></div></div>';
-  h+='<div style="position:sticky;bottom:0;background:#fff;padding:10px 0 calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--line)"><button class="btn block" id="placeBtn" onclick="placeOrder()">'+(!a?'Add address to continue':!slot.time?'Select slot to continue':WA_SVG+' Book on WhatsApp · '+rupee(tot))+'</button></div>';
+  h+='<div style="padding:16px 0 10px"><div class="card row" style="background:var(--goldbg);border-color:#efdfb8"><span style="color:var(--gold2)">'+ic('shield',22)+'</span><div class="small">Your booking goes straight to OYC – no WhatsApp needed. Free cancellation until a professional is on the way.</div></div></div>';
+  h+='<div style="position:sticky;bottom:0;background:#fff;padding:10px 0 calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--line)"><button class="btn block" id="placeBtn" onclick="placeOrder()">'+(!a?'Add address to continue':!slot.time?'Select slot to continue':'Confirm booking · '+rupee(tot))+'</button></div>';
   $('#cartBody').innerHTML=h;var n=$('#cNotes');if(n)n.oninput=function(){store('oyc_notes',n.value)}}
 function placeOrder(){
   if(!addrs[selAddr])return openAddr();if(!slot.time)return openSlot();
@@ -799,13 +814,13 @@ function placeOrder(){
   var it=cartItems(),a=addrs[selAddr],btn=$('#placeBtn');busy(btn,true,'Booking…');
   var cats=[];it.forEach(function(i){var n=catOf(i.cat).name;if(cats.indexOf(n)<0)cats.push(n)});
   api('createBooking',{booking:{name:user.name,phone:user.phone,address:a.address,landmark:a.landmark,lat:a.lat,lng:a.lng,category:cats.join(', '),items:it.map(function(i){return {id:i.id,name:i.name,qty:i.qty,price:i.price}}),total:cartTotal(),date:slot.date,slot:slot.time,notes:($('#cNotes')||{}).value||'',payMode:pay}})
-  .then(function(b){lastBooking=b;cart={};store('oyc_cart',cart);store('oyc_notes','');slot={};var ids=store('oyc_myids')||[];ids.push(b.id);store('oyc_myids',ids);stack=[];history.pushState({},'');renderDone(b);show('done');sendWa(b,true)})
+  .then(function(b){lastBooking=b;cart={};store('oyc_cart',cart);store('oyc_notes','');slot={};var ids=store('oyc_myids')||[];ids.push(b.id);store('oyc_myids',ids);stack=[];history.pushState({},'');renderDone(b);show('done')})
   .catch(function(e){busy(btn,false);toast(e.message)})}
 function waMsg(b){return 'Hi On Your Call, I have booked a service.\n\n*Booking ID:* '+b.id+'\n*Name:* '+b.name+'\n*Mobile:* '+b.phone+'\n\n*Services:*\n'+itemsText(b)+'\n*Total:* '+rupee(b.total)+'\n\n*Date & time:* '+fmtDate(b.date)+', '+b.slot+'\n*Address:* '+b.address+(b.landmark?' (Landmark: '+b.landmark+')':'')+(b.lat?'\n*Map:* https://maps.google.com/?q='+b.lat+','+b.lng:'')+'\n*Payment:* '+b.payMode+(b.notes?'\n*Notes:* '+b.notes:'')+'\n\nPlease confirm my booking.'}
 function sendWa(b,auto){var u=waLink(OYC.WA,waMsg(b));if(auto){var w=window.open(u,'_blank');return}location.href=u}
 function renderDone(b){var o=String(b.otp).split('');
-  $('#doneBody').innerHTML='<div class="okc">'+ic('check',44,3)+'</div><h1 style="text-align:center;font-size:24px">Booking placed!</h1><p class="muted" style="text-align:center;margin:6px 0 4px;font-size:14px">Booking ID <b style="color:var(--ink)">'+esc(b.id)+'</b></p><p style="text-align:center;font-size:14px;color:var(--ink2);margin:0 0 18px">Send it on WhatsApp so OYC can confirm your booking and assign a professional.</p>'+
-  '<a class="btn wa block" href="'+waLink(OYC.WA,waMsg(b))+'" target="_blank" rel="noopener">'+WA_SVG+' Send booking on WhatsApp</a>'+
+  $('#doneBody').innerHTML='<div class="okc">'+ic('check',44,3)+'</div><h1 style="text-align:center;font-size:24px">Booking confirmed!</h1><p class="muted" style="text-align:center;margin:6px 0 4px;font-size:14px">Booking ID <b style="color:var(--ink)">'+esc(b.id)+'</b></p><p style="text-align:center;font-size:14px;color:var(--ink2);margin:0 0 18px">We have received your booking. A professional will be assigned soon and you can track every step in My bookings.</p>'+
+  '<a class="btn line block" href="'+waLink(OYC.WA,waMsg(b))+'" target="_blank" rel="noopener" style="color:#1faa59;border-color:#bfe8cf">'+WA_SVG+' Share details on WhatsApp (optional)</a>'+
   '<div class="card" style="margin-top:18px"><div class="row between"><b>'+esc(fmtDate(b.date))+', '+esc(b.slot)+'</b><span class="badge '+stCls(b.status)+'">'+esc(STATUS_LABEL[b.status])+'</span></div><div class="hr"></div>'+(b.items||[]).map(function(i){return '<div class="sumrow"><span>'+esc(i.name)+' × '+i.qty+'</span><span>'+(i.price?rupee(i.price*i.qty):'Free')+'</span></div>'}).join('')+'<div class="sumrow t"><span>Total</span><span>'+rupee(b.total)+'</span></div><div class="muted small">'+esc(b.payMode)+'</div></div>'+
   '<div class="card" style="margin-top:12px;text-align:center"><b>Start code</b><p class="muted" style="margin:4px 0 12px">Share this code with the professional only after they arrive.</p><div class="otp">'+o.map(function(d){return '<span>'+d+'</span>'}).join('')+'</div></div>'+
   '<div class="card" style="margin-top:12px"><div class="row" style="margin-bottom:10px">'+ic('pin',18)+'<div class="grow small">'+esc(b.address)+(b.landmark?' · '+esc(b.landmark):'')+'</div></div><iframe class="map" src="'+mapEmbed(b)+'" loading="lazy" title="Service location"></iframe></div>'+

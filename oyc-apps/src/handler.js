@@ -10,6 +10,12 @@ function oycHist(b,s,by){b.history=b.history||[];b.history.push({s:s,t:oycNow(),
 
 function oycHandle(db,req){
   db.bookings=db.bookings||[];db.partners=db.partners||[];db.settings=db.settings||{};db.devices=db.devices||[];db._notify=[];db.tracking=db.tracking||{};
+  function areaOf(b){var p=String(b.address||'').split(',').map(function(x){return x.trim()}).filter(Boolean);return p.length>2?p.slice(-3,-1).join(', '):(p.slice(-2).join(', ')||'Hyderabad')}
+  function zoneHit(p,b){var z=String(p.zone||'').toLowerCase().split(/[,\/;]| and /).map(function(x){return x.trim()}).filter(function(x){return x.length>2&&x!=='hyderabad'&&x!=='secunderabad'});
+    if(!z.length)return true;var a=(String(b.address||'')+' '+String(b.landmark||'')).toLowerCase();return z.some(function(t){return a.indexOf(t)>=0})}
+  function skillHit(p,b){var AC=/ac & (appliance repair|repair services)/g,sk=String(p.skills||'').toLowerCase().replace(AC,'ac-repair');return String(b.category||'').toLowerCase().replace(AC,'ac-repair').split(',').some(function(c){c=c.trim();return c&&sk.indexOf(c)>=0})}
+  function fits(p,b){return p.status==='Active'&&skillHit(p,b)&&zoneHit(p,b)}
+  function openOut(b){return {id:b.id,status:b.status,category:b.category,items:(b.items||[]).map(function(i){return {name:i.name,qty:i.qty,price:i.price}}),total:b.total,date:b.date,slot:b.slot,area:areaOf(b),created:b.created}}
   function trackOut(b){var t=db.tracking[b.id];return {id:b.id,status:b.status,partnerName:b.partnerName,partnerPhone:b.partnerPhone,lat:b.lat,lng:b.lng,address:b.address,loc:(b.status==='On the way'&&t)?t:null}}
   function note(role,key,title,body,url){if(key)db._notify.push({role:role,key:String(key),title:title,body:body,url:url||''})}
   function svcs(b){return (b.items||[]).map(function(i){return i.name}).join(', ')}
@@ -34,7 +40,9 @@ function oycHandle(db,req){
       notes:String(b.notes||'').slice(0,500),payMode:b.payMode||'Pay after service',status:'Pending',
       partnerId:'',partnerName:'',partnerPhone:'',otp:String(Math.floor(1000+Math.random()*9000)),
       amountPaid:'',rating:'',review:'',adminNotes:b.adminNotes||'',updated:oycNow(),history:[]};
-    oycHist(nb,'Pending',by);db.bookings.push(nb);return oycOk(oycPub(nb),['bookings'])
+    oycHist(nb,'Pending',by);db.bookings.push(nb);
+    db.partners.forEach(function(p){if(fits(p,nb))note('partner',p.id,'New booking near you',svcs(nb)+' in '+areaOf(nb)+' · '+when(nb)+'. Tap to accept.',PART+'#open')});
+    db._emails=db._emails||[];db._emails.push(nb);return oycOk(oycPub(nb),['bookings'])
   }
   switch(a){
   /* ---------- customer ---------- */
@@ -61,9 +69,15 @@ function oycHandle(db,req){
     if(p.status!=='Active')return oycErr(p.status==='Pending'?'Your registration is under review by OYC. We will call you.':'Your account is not active. Please contact OYC.');
     return oycOk(oycPartnerSafe(p))}
   case 'partnerJobs': {var p=authPartner();if(!p||p.status!=='Active')return oycErr('Session expired. Please log in again.');
-    return oycOk({partner:oycPartnerSafe(p),jobs:db.bookings.filter(function(b){return b.partnerId===p.id}).map(oycForPartner).reverse()})}
+    return oycOk({partner:oycPartnerSafe(p),jobs:db.bookings.filter(function(b){return b.partnerId===p.id}).map(oycForPartner).reverse(),
+      open:db.bookings.filter(function(b){return b.status==='Pending'&&!b.partnerId&&fits(p,b)}).map(openOut).reverse()})}
   case 'partnerOnline': {var p=authPartner();if(!p)return oycErr('Session expired');p.online=req.online?'yes':'no';return oycOk(oycPartnerSafe(p),['partners'])}
   case 'partnerAction': {var p=authPartner();if(!p||p.status!=='Active')return oycErr('Session expired');
+    if(req.act==='claim'){var cb=findB(req.id);if(!cb)return oycErr('Job not found');
+      if(cb.partnerId||cb.status!=='Pending')return oycErr(cb.partnerId===p.id?'You already have this job':'Sorry, another professional has already taken this job');
+      if(!fits(p,cb))return oycErr('This job is not in your services or area');
+      cb.partnerId=p.id;cb.partnerName=p.name;cb.partnerPhone=p.phone;oycHist(cb,'Accepted','partner:'+p.name+' (self-accepted)');custNote(cb,'Accepted');
+      return oycOk(oycForPartner(cb),['bookings'])}
     var b=findB(req.id);if(!b||b.partnerId!==p.id)return oycErr('Job not found');
     var act=req.act,who='partner:'+p.name;
     if(act==='accept'){if(b.status!=='Assigned')return oycErr('Job is not waiting for acceptance');oycHist(b,'Accepted',who)}

@@ -187,7 +187,7 @@ body{background:#f2f2f2}
       <label class="doc" id="d-aadhaarBack"><input type="file" accept="image/*" onchange="pickDoc('aadhaarBack',this)"><img alt=""><span><i data-ic="shield"></i><b>Aadhaar back</b><small>Address side</small></span><em>Change</em></label>
     </div>
     <p class="muted small" style="margin-top:8px">Take a photo or choose from your gallery. Documents are stored privately and used only by OYC for verification.</p>
-    <label class="lbl">AC &amp; repair services you offer</label><div class="skills" id="rSkills"></div>
+    <label class="lbl">Services you offer</label><div class="skills" id="rSkills"></div>
     <label class="lbl">Area you work in</label><input class="inp" id="rZone" placeholder="e.g. Kukatpally, Madhapur, Gachibowli">
     <label class="lbl">Experience / notes</label><textarea class="inp" id="rNotes" placeholder="Years of experience, tools you have…"></textarea>
     <label class="lbl">Create a 4-digit PIN</label><input class="inp pin" id="rPin" type="password" inputmode="numeric" maxlength="4" placeholder="••••">
@@ -254,6 +254,12 @@ function oycHist(b,s,by){b.history=b.history||[];b.history.push({s:s,t:oycNow(),
 
 function oycHandle(db,req){
   db.bookings=db.bookings||[];db.partners=db.partners||[];db.settings=db.settings||{};db.devices=db.devices||[];db._notify=[];db.tracking=db.tracking||{};
+  function areaOf(b){var p=String(b.address||'').split(',').map(function(x){return x.trim()}).filter(Boolean);return p.length>2?p.slice(-3,-1).join(', '):(p.slice(-2).join(', ')||'Hyderabad')}
+  function zoneHit(p,b){var z=String(p.zone||'').toLowerCase().split(/[,\/;]| and /).map(function(x){return x.trim()}).filter(function(x){return x.length>2&&x!=='hyderabad'&&x!=='secunderabad'});
+    if(!z.length)return true;var a=(String(b.address||'')+' '+String(b.landmark||'')).toLowerCase();return z.some(function(t){return a.indexOf(t)>=0})}
+  function skillHit(p,b){var AC=/ac & (appliance repair|repair services)/g,sk=String(p.skills||'').toLowerCase().replace(AC,'ac-repair');return String(b.category||'').toLowerCase().replace(AC,'ac-repair').split(',').some(function(c){c=c.trim();return c&&sk.indexOf(c)>=0})}
+  function fits(p,b){return p.status==='Active'&&skillHit(p,b)&&zoneHit(p,b)}
+  function openOut(b){return {id:b.id,status:b.status,category:b.category,items:(b.items||[]).map(function(i){return {name:i.name,qty:i.qty,price:i.price}}),total:b.total,date:b.date,slot:b.slot,area:areaOf(b),created:b.created}}
   function trackOut(b){var t=db.tracking[b.id];return {id:b.id,status:b.status,partnerName:b.partnerName,partnerPhone:b.partnerPhone,lat:b.lat,lng:b.lng,address:b.address,loc:(b.status==='On the way'&&t)?t:null}}
   function note(role,key,title,body,url){if(key)db._notify.push({role:role,key:String(key),title:title,body:body,url:url||''})}
   function svcs(b){return (b.items||[]).map(function(i){return i.name}).join(', ')}
@@ -278,7 +284,9 @@ function oycHandle(db,req){
       notes:String(b.notes||'').slice(0,500),payMode:b.payMode||'Pay after service',status:'Pending',
       partnerId:'',partnerName:'',partnerPhone:'',otp:String(Math.floor(1000+Math.random()*9000)),
       amountPaid:'',rating:'',review:'',adminNotes:b.adminNotes||'',updated:oycNow(),history:[]};
-    oycHist(nb,'Pending',by);db.bookings.push(nb);return oycOk(oycPub(nb),['bookings'])
+    oycHist(nb,'Pending',by);db.bookings.push(nb);
+    db.partners.forEach(function(p){if(fits(p,nb))note('partner',p.id,'New booking near you',svcs(nb)+' in '+areaOf(nb)+' · '+when(nb)+'. Tap to accept.',PART+'#open')});
+    db._emails=db._emails||[];db._emails.push(nb);return oycOk(oycPub(nb),['bookings'])
   }
   switch(a){
   /* ---------- customer ---------- */
@@ -305,9 +313,15 @@ function oycHandle(db,req){
     if(p.status!=='Active')return oycErr(p.status==='Pending'?'Your registration is under review by OYC. We will call you.':'Your account is not active. Please contact OYC.');
     return oycOk(oycPartnerSafe(p))}
   case 'partnerJobs': {var p=authPartner();if(!p||p.status!=='Active')return oycErr('Session expired. Please log in again.');
-    return oycOk({partner:oycPartnerSafe(p),jobs:db.bookings.filter(function(b){return b.partnerId===p.id}).map(oycForPartner).reverse()})}
+    return oycOk({partner:oycPartnerSafe(p),jobs:db.bookings.filter(function(b){return b.partnerId===p.id}).map(oycForPartner).reverse(),
+      open:db.bookings.filter(function(b){return b.status==='Pending'&&!b.partnerId&&fits(p,b)}).map(openOut).reverse()})}
   case 'partnerOnline': {var p=authPartner();if(!p)return oycErr('Session expired');p.online=req.online?'yes':'no';return oycOk(oycPartnerSafe(p),['partners'])}
   case 'partnerAction': {var p=authPartner();if(!p||p.status!=='Active')return oycErr('Session expired');
+    if(req.act==='claim'){var cb=findB(req.id);if(!cb)return oycErr('Job not found');
+      if(cb.partnerId||cb.status!=='Pending')return oycErr(cb.partnerId===p.id?'You already have this job':'Sorry, another professional has already taken this job');
+      if(!fits(p,cb))return oycErr('This job is not in your services or area');
+      cb.partnerId=p.id;cb.partnerName=p.name;cb.partnerPhone=p.phone;oycHist(cb,'Accepted','partner:'+p.name+' (self-accepted)');custNote(cb,'Accepted');
+      return oycOk(oycForPartner(cb),['bookings'])}
     var b=findB(req.id);if(!b||b.partnerId!==p.id)return oycErr('Job not found');
     var act=req.act,who='partner:'+p.name;
     if(act==='accept'){if(b.status!=='Assigned')return oycErr('Job is not waiting for acceptance');oycHist(b,'Accepted',who)}
@@ -434,7 +448,7 @@ var CATS=[
  {id:'elec',name:'Electrician',short:'Electrician',img:IMG.elec},
  {id:'plumb',name:'Plumber',short:'Plumber',img:IMG.plumb},
  {id:'carp',name:'Carpenter',short:'Carpenter',img:IMG.carp},
- {id:'ac',name:'AC & Appliance Repair',short:'AC & Appliance',img:IMG.ac},
+ {id:'ac',name:'AC & Repair Services',short:'AC & Repair',img:IMG.ac},
  {id:'paint',name:'Painting & Waterproofing',short:'Painting',img:IMG.paint}
 ];
 /* Starting prices based on Urban Company Hyderabad rates (Nov 2026) — edit any time from Admin › Services & prices */
@@ -500,10 +514,11 @@ var SERVICES=[
 ].map(function(r){return {id:r[0],cat:r[1],sub:r[2],name:r[3],price:r[4],dur:r[5],pts:r[6].split('|')}});
 var SIMG={"pt3": "https://media.flexifunnels.io/33238/images/oyc-pt3_dsr5dytz.png", "pt2": "https://media.flexifunnels.io/33238/images/oyc-pt2_drbwfite.png", "pt1": "https://media.flexifunnels.io/33238/images/oyc-pt1_djkxh444.png", "ac10": "https://media.flexifunnels.io/33238/images/oyc-ac10_myecctom.png", "ac9": "https://media.flexifunnels.io/33238/images/oyc-ac9_ajhjwzmf.png", "ac8": "https://media.flexifunnels.io/33238/images/oyc-ac8_37f0dsct.png", "ac7": "https://media.flexifunnels.io/33238/images/oyc-ac7_lebpmcwi.png", "ac6": "https://media.flexifunnels.io/33238/images/oyc-ac6_wlzfo4sh.png", "ac5": "https://media.flexifunnels.io/33238/images/oyc-ac5_1cmjb5mj.png", "ac4": "https://media.flexifunnels.io/33238/images/oyc-ac4_4t5vvduw.png", "ac3": "https://media.flexifunnels.io/33238/images/oyc-ac3_bodxcjox.png", "ac2": "https://media.flexifunnels.io/33238/images/oyc-ac2_xjr5yhrt.png", "ac1": "https://media.flexifunnels.io/33238/images/oyc-ac1_flb3wyxp.png", "cp5": "https://media.flexifunnels.io/33238/images/oyc-cp5_vstpmst9.png", "cp4": "https://media.flexifunnels.io/33238/images/oyc-cp4_iarc7m5q.png", "cp3": "https://media.flexifunnels.io/33238/images/oyc-cp3_qcmcgbfe.png", "cp2": "https://media.flexifunnels.io/33238/images/oyc-cp2_t4jhrzgp.png", "cp1": "https://media.flexifunnels.io/33238/images/oyc-cp1_qrafwin0.png", "pl7": "https://media.flexifunnels.io/33238/images/oyc-pl7_j0bb03e0.png", "pl6": "https://media.flexifunnels.io/33238/images/oyc-pl6_vwmjbawo.png", "pl5": "https://media.flexifunnels.io/33238/images/oyc-pl5_d3n6y5zz.png", "pl4": "https://media.flexifunnels.io/33238/images/oyc-pl4_hjvnsy1p.png", "pl3": "https://media.flexifunnels.io/33238/images/oyc-pl3_kczqf1ia.png", "pl2": "https://media.flexifunnels.io/33238/images/oyc-pl2_7yddreao.png", "pl1": "https://media.flexifunnels.io/33238/images/oyc-pl1_u60tmlfe.png", "el7": "https://media.flexifunnels.io/33238/images/oyc-el7_wbnkvgub.png", "el6": "https://media.flexifunnels.io/33238/images/oyc-el6_clffcoah.png", "el5": "https://media.flexifunnels.io/33238/images/oyc-el5_4erdhmdt.png", "el4": "https://media.flexifunnels.io/33238/images/oyc-el4_xwmjbzfe.png", "el3": "https://media.flexifunnels.io/33238/images/oyc-el3_djtxzfc6.png", "el2": "https://media.flexifunnels.io/33238/images/oyc-el2_fii7nztt.png", "el1": "https://media.flexifunnels.io/33238/images/oyc-el1_qvhomvbv.png", "pc4": "https://media.flexifunnels.io/33238/images/oyc-pc4_pprrzzy5.png", "pc3": "https://media.flexifunnels.io/33238/images/oyc-pc3_lyuqlz4x.png", "pc2": "https://media.flexifunnels.io/33238/images/oyc-pc2_tolmdeil.png", "pc1": "https://media.flexifunnels.io/33238/images/oyc-pc1_sge3gyt3.png", "cl7": "https://media.flexifunnels.io/33238/images/oyc-cl7_2fliyqmo.png", "cl6": "https://media.flexifunnels.io/33238/images/oyc-cl6_1kipjs4h.png", "cl5": "https://media.flexifunnels.io/33238/images/oyc-cl5_hvhjooud.png", "cl4": "https://media.flexifunnels.io/33238/images/oyc-cl4_of9mwdbn.png", "cl3": "https://media.flexifunnels.io/33238/images/oyc-cl3_us3deisx.png", "cl2": "https://media.flexifunnels.io/33238/images/oyc-cl2_po4cnr7f.png", "cl1": "https://media.flexifunnels.io/33238/images/oyc-cl1_dagvgv1z.png", "sm7": "https://media.flexifunnels.io/33238/images/oyc-sm7_46glghjl.png", "sm6": "https://media.flexifunnels.io/33238/images/oyc-sm6_yhwnqr0b.png", "sm5": "https://media.flexifunnels.io/33238/images/oyc-sm5_usvx9xkq.png", "sm4": "https://media.flexifunnels.io/33238/images/oyc-sm4_xvmerqnt.png", "sm3": "https://media.flexifunnels.io/33238/images/oyc-sm3_po208yjm.png", "sm2": "https://media.flexifunnels.io/33238/images/oyc-sm2_sg3d7l59.png", "sm1": "https://media.flexifunnels.io/33238/images/oyc-sm1_mmnvoyi6.png", "sw8": "https://media.flexifunnels.io/33238/images/oyc-sw8_fg1yi1py.png", "sw7": "https://media.flexifunnels.io/33238/images/oyc-sw7_dus6eyok.png", "sw6": "https://media.flexifunnels.io/33238/images/oyc-sw6_uecbhxvc.png", "sw5": "https://media.flexifunnels.io/33238/images/oyc-sw5_7tqerbsq.png", "sw4": "https://media.flexifunnels.io/33238/images/oyc-sw4_bs62jnmt.png", "sw3": "https://media.flexifunnels.io/33238/images/oyc-sw3_hxpgauqn.png", "sw2": "https://media.flexifunnels.io/33238/images/oyc-sw2_guy0l6be.png", "sw1": "https://media.flexifunnels.io/33238/images/oyc-sw1_meqb1585.png"};
 function svcPic(s){return SIMG[s.id]||catOf(s.cat).img}
+function skillLabel(c){return c.id==='ac'?'AC & Repair Services':c.name}
 function catOf(id){for(var i=0;i<CATS.length;i++)if(CATS[i].id===id)return CATS[i];return CATS[0]}
 function svcOf(id){for(var i=0;i<SERVICES.length;i++)if(SERVICES[i].id===id)return SERVICES[i];return null}
 function applyCatalog(c){if(!c)return;var P=c.prices||{},O=c.off||{};SERVICES.forEach(function(s){if(P[s.id]!==undefined&&P[s.id]!=='')s.price=Number(P[s.id]);s.off=!!O[s.id]});if(c.wa)OYC.WA=String(c.wa).replace(/\D/g,'');
-  (c.services||[]).forEach(function(r){var id=String(r.id||'').trim();if(!id)return;var cat=null;CATS.forEach(function(k){if(k.id===String(r.category).trim()||k.name.toLowerCase()===String(r.category).trim().toLowerCase())cat=k.id});
+  (c.services||[]).forEach(function(r){var id=String(r.id||'').trim();if(!id)return;var cat=null;var rc=String(r.category).trim().toLowerCase();if(rc==='ac & appliance repair')rc='ac & repair services';CATS.forEach(function(k){if(k.id===String(r.category).trim()||k.name.toLowerCase()===rc)cat=k.id});
     var sv=svcOf(id);if(!sv){if(!cat)return;sv={id:id,cat:cat,sub:'',name:'',price:0,dur:'',pts:[]};SERVICES.push(sv)}
     if(cat)sv.cat=cat;if(r.subcategory)sv.sub=String(r.subcategory);if(r.name)sv.name=String(r.name);var pr=String(r.price).replace(/[^\d.]/g,'');if(pr!=='')sv.price=Number(pr);
     if(r.duration)sv.dur=String(r.duration);if(r.details)sv.pts=String(r.details).split('|').map(function(x){return x.trim()}).filter(Boolean);
@@ -591,7 +606,7 @@ function fmtAadhaar(i){var d=i.value.replace(/\D/g,'').slice(0,12);i.value=d.rep
 function shrink(file,max){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){var sc=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.8))};im.onerror=rej;im.src=r.result};r.onerror=rej;r.readAsDataURL(file)})}
 function pickDoc(k,inp){var f=inp.files&&inp.files[0];if(!f)return;if(!/^image\//.test(f.type))return toast('Please choose a photo (JPG or PNG)');var t=$('#d-'+k);t.classList.add('busy');
   shrink(f,k==='photo'?700:1400).then(function(d){regDocs[k]=d;t.querySelector('img').src=d;t.classList.remove('busy');t.classList.add('ok');t.classList.remove('bad')}).catch(function(){t.classList.remove('busy');toast('Could not read this photo. Please try another one.')})}
-function drawReg(){fillIcons($('#s-reg'));$$('#s-reg input,#s-reg textarea').forEach(function(x){x.addEventListener('input',function(){x.classList.remove('bad')})});$('#rSkills').innerHTML=['ac','elec','plumb','carp'].map(catOf).map(function(c){return '<span class="chip" onclick="this.classList.toggle(\'on\')">'+esc(c.name)+'</span>'}).join('')}
+function drawReg(){fillIcons($('#s-reg'));$$('#s-reg input,#s-reg textarea').forEach(function(x){x.addEventListener('input',function(){x.classList.remove('bad')})});$('#rSkills').innerHTML=CATS.map(function(c){return '<span class="chip" onclick="this.classList.toggle(\'on\')">'+esc(skillLabel(c))+'</span>'}).join('')}
 function regErr(msg,sel){var b=$('#regErr');b.innerHTML=msg?'⚠ '+esc(msg):'';b.style.display=msg?'block':'none';
   $$('#s-reg .bad').forEach(function(x){x.classList.remove('bad')});
   if(sel){var el=$(sel);if(el){el.classList.add('bad');el.scrollIntoView({behavior:'smooth',block:'center'})}}else if(msg)b.scrollIntoView({behavior:'smooth',block:'center'});
@@ -608,7 +623,7 @@ function register(btn){var sk=$$('#rSkills .chip.on').map(function(c){return c.t
   regErr('');busy(btn,true,'Uploading documents… please wait');
   var done=false,slow=setTimeout(function(){if(!done){var b=$('#regErr');b.style.display='block';b.style.background='#fff4e0';b.style.color='#b26a00';b.style.borderColor='#f3d19c';b.textContent='Still uploading your photos… this can take up to a minute on slow internet. Please keep this page open.'}},12000);
   api('partnerApply',{partner:{name:$('#rName').value.trim(),phone:ph,pin:pin,skills:sk.join(', '),zone:$('#rZone').value.trim(),notes:$('#rNotes').value.trim(),aadhaar:adh,docs:regDocs}})
-  .then(function(){done=true;clearTimeout(slow);busy(btn,false);regErr('');var tt=$('#toast');if(tt)tt.className='';
+  .then(function(){done=true;clearTimeout(slow);busy(btn,false);regErr('');oycPushRegister('partner',{phone:ph,pin:pin});var tt=$('#toast');if(tt)tt.className='';
     $('#s-reg .blk').innerHTML='<div style="text-align:center;padding:30px 10px"><div style="width:76px;height:76px;border-radius:50%;background:var(--ok);color:#fff;display:grid;place-items:center;margin:0 auto 14px">'+ic('check',40,3)+'</div><h2 style="font-size:22px">Registration submitted!</h2><p class="muted" style="margin:8px 0 18px">Thank you. OYC will call you on <b>'+esc(ph)+'</b> to verify your documents. You can log in once your account is approved.</p><a class="btn wa block" href="'+waLink(OYC.WA,'Hi OYC, I have registered as a service partner. Name: '+$('#rName').value.trim()+', Mobile: '+ph+', Services: '+sk.join(', '))+'" target="_blank" rel="noopener">'+WA_SVG+' Tell OYC on WhatsApp</a><button class="btn line block" style="margin-top:10px" onclick="location.reload()">Back to login</button></div>';
     window.scrollTo(0,0)})
   .catch(function(e){done=true;clearTimeout(slow);busy(btn,false);var b=$('#regErr');b.style.background='#fdecea';b.style.color='#c2341f';b.style.borderColor='#f5c2bc';regErr((e&&e.message)||'Could not submit. Please check your internet and try again.')})}
@@ -624,6 +639,7 @@ function sendLoc(la,ln,acc){var now=Date.now();if(!trk.id||now-trk.last<10000)re
   api('partnerLocation',Object.assign({id:trk.id,lat:la,lng:ln,acc:acc},sess)).then(function(r){if(r&&r.status!=='On the way')stopTrack()}).catch(function(){})}
 function refresh(manual){if(!sess)return;return api('partnerJobs',sess).then(function(r){me=r.partner;var before=jobs.map(function(j){return j.id+j.status}).join();jobs=r.jobs;
   var ow=jobs.filter(function(j){return j.status==='On the way'})[0];if(ow)startTrack(ow.id);else if(trk.id)stopTrack();
+  openJobs=r.open||[];var fo=openJobs.filter(function(j){return seenOpen.indexOf(j.id)<0});if(fo.length&&seenOpen.length+fo.length>fo.length){toast(fo.length+' new booking'+(fo.length>1?'s':'')+' near you!');try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}if(fo.length){fo.forEach(function(j){seenOpen.push(j.id)});store('oyc_seen_open',seenOpen.slice(-300))}
   var fresh=jobs.filter(function(j){return j.status==='Assigned'&&seenNew.indexOf(j.id)<0});if(fresh.length){alertNew(fresh.length);fresh.forEach(function(j){seenNew.push(j.id)});store('oyc_seen_jobs',seenNew.slice(-200))}
   if(manual)toast('Updated');if(cur==='jobs')drawJobs();if(cur==='job')drawJob();if(cur==='earn')drawEarn();head()})
   .catch(function(e){if(/Session|PIN|log in/i.test(e.message)){logout(true);toast(e.message)}else if(manual)toast(e.message)})}
@@ -637,12 +653,16 @@ function head(){if(!me)return;$('#pName').textContent=me.name;var on=me.online==
   $('#stToday').textContent=jobs.filter(function(j){return j.date===today()&&j.status!=='Cancelled'}).length;
   var ws=weekStart();$('#stEarn').textContent=rupee(jobs.filter(function(j){var d=compDate(j);return j.status==='Completed'&&d&&d>=ws}).reduce(function(a,j){return a+(Number(j.amountPaid)||0)},0))}
 function toggleOnline(){var on=me.online!=='yes';api('partnerOnline',Object.assign({online:on},sess)).then(function(p){me=p;head();toast(on?'You are online':'You are offline')}).catch(function(e){toast(e.message)})}
-var TABS=[['new','New',function(j){return j.status==='Assigned'}],['up','Upcoming',function(j){return ['Accepted','On the way','In progress'].indexOf(j.status)>=0}],['done','Completed',function(j){return j.status==='Completed'}],['all','All',function(){return true}]];
-function drawJobs(){head();$('#jTabs').innerHTML=TABS.map(function(t){var n=jobs.filter(t[2]).length;return '<span class="chip'+(t[0]===jTab?' on':'')+'" onclick="jTab=\''+t[0]+'\';drawJobs()">'+t[1]+(n?' ('+n+')':'')+'</span>'}).join('');
+var openJobs=[],seenOpen=store('oyc_seen_open')||[];
+var TABS=[['open','Available',null],['new','New',function(j){return j.status==='Assigned'}],['up','Upcoming',function(j){return ['Accepted','On the way','In progress'].indexOf(j.status)>=0}],['done','Completed',function(j){return j.status==='Completed'}],['all','All',function(){return true}]];
+function drawJobs(){head();$('#jTabs').innerHTML=TABS.map(function(t){var n=t[0]==='open'?openJobs.length:jobs.filter(t[2]).length;return '<span class="chip'+(t[0]===jTab?' on':'')+'" onclick="jTab=\''+t[0]+'\';drawJobs()">'+t[1]+(n?' ('+n+')':'')+'</span>'}).join('');
+  if(jTab==='open'){$('#jList').innerHTML=openJobs.length?'<p class="muted small" style="padding:4px 18px 0">New bookings that match your services and area. The first professional to accept gets the job.</p>'+openJobs.map(openCard).join(''):'<div class="empty">'+ic('cal',52,1.4)+'<p>No open bookings near you right now. You will get a notification when one comes in.</p></div>';return}
   var f=TABS.filter(function(t){return t[0]===jTab})[0][2],l=jobs.filter(f);
   if(jTab==='up')l.sort(function(a,b){return (a.date+a.slot).localeCompare(b.date+b.slot)});
   $('#jList').innerHTML=l.length?l.map(jobCard).join(''):'<div class="empty">'+ic('cal',52,1.4)+'<p>'+(jTab==='new'?(me&&me.online==='yes'?'No new requests right now. New jobs from OYC appear here automatically.':'You are offline. Go online to receive jobs.'):'No jobs here yet.')+'</p></div>'}
 function area(a){var p=String(a||'').split(',');return p.length>2?p.slice(-3,-1).join(',').trim()||p[p.length-1]:a}
+function openCard(j){return '<div class="job new"><div class="row between"><span class="badge st-pending">Open booking</span><span class="muted small">'+esc(j.id)+'</span></div><h3>'+esc((j.items||[]).map(function(i){return i.name+(i.qty>1?' ×'+i.qty:'')}).join(', '))+'</h3><div class="jmeta"><span>'+ic('cal',15)+esc(fmtDate(j.date))+', '+esc(j.slot)+'</span><span>'+ic('pin',15)+esc(j.area)+'</span><span>'+ic('wallet',15)+rupee(j.total)+'</span></div><button class="btn block" style="margin-top:12px;background:var(--ok)" onclick="claimJob(\''+j.id+'\',this)">Accept job</button></div>'}
+function claimJob(id,btn){busy(btn,true,'Accepting…');api('partnerAction',Object.assign({id:id,act:'claim'},sess)).then(function(){toast('Job accepted! Customer details are now in Upcoming.');jTab='up';return refresh()}).then(function(){openJob(id)}).catch(function(e){busy(btn,false);toast(e.message);refresh()})}
 function jobCard(j){var nw=j.status==='Assigned';return '<div class="job'+(nw?' new':'')+'" onclick="openJob(\''+j.id+'\')"><div class="row between"><span class="badge '+stCls(j.status)+'">'+(nw?'New request':esc(j.status))+'</span><span class="muted small">'+esc(j.id)+'</span></div><h3>'+esc((j.items||[]).map(function(i){return i.name+(i.qty>1?' ×'+i.qty:'')}).join(', '))+'</h3><div class="jmeta"><span>'+ic('cal',15)+esc(fmtDate(j.date))+', '+esc(j.slot)+'</span><span>'+ic('pin',15)+esc(area(j.address))+'</span><span>'+ic('wallet',15)+rupee(j.total)+'</span></div>'+
   (nw?'<div class="acts"><button class="btn line sm" onclick="event.stopPropagation();act(\''+j.id+'\',\'decline\',this)">Decline</button><button class="btn sm" style="background:var(--ok)" onclick="event.stopPropagation();act(\''+j.id+'\',\'accept\',this)">Accept</button></div>':'')+'</div>'}
 function jobOf(id){return jobs.filter(function(j){return j.id===id})[0]}
@@ -682,6 +702,7 @@ function drawProfile(){if(!me)return;var rated=jobs.filter(function(j){return j.
   '<div class="blk"><div class="muted small">Services</div><div style="margin:4px 0 12px">'+esc(me.skills||'–')+'</div><div class="muted small">Work area</div><div>'+esc(me.zone||'–')+'</div></div>'+
   '<div class="blk"><a class="btn line block" href="'+waLink(OYC.WA,'Hi OYC, this is partner '+me.name+' ('+me.id+'). I need help.')+'" target="_blank" rel="noopener">'+WA_SVG+' WhatsApp OYC support</a><a class="btn line block" style="margin-top:8px" href="tel:'+OYC.PHONE+'">'+ic('phone',16)+' Call OYC operations</a><a class="btn line block" style="margin-top:8px" href="mailto:'+OYC.EMAIL+'?subject='+encodeURIComponent('OYC partner '+me.id)+'">'+ic('tag',16)+' Email '+OYC.EMAIL+'</a><button class="btn line block" style="margin-top:8px" onclick="installApp()">'+ic('down',16)+' Add app to home screen</button><button class="btn line block" style="margin-top:8px;color:var(--bad)" onclick="logout()">'+ic('logout',16)+' Logout</button><a class="btn ghost sm block" style="margin-top:8px" href="'+OYC.PRIVACY+'">Privacy policy · Delete account</a></div>'}
 function logout(silent){stopTrack();if(!silent&&!confirm('Logout?'))return;sess=null;me=null;jobs=[];localStorage.removeItem('oyc_partner');if(pollT)clearInterval(pollT);show('login')}
+if(/open/.test(location.hash))jTab='open';addEventListener('hashchange',function(){if(/open/.test(location.hash)){jTab='open';show('jobs');refresh()}});
 function boot(){$('#demoBar').classList.toggle('hide',!!OYC.API);if(!sess){show('login');return}oycPushRegister('partner',{phone:sess.phone,pin:sess.pin},function(){refresh()});show('jobs');$('#jList').innerHTML='<div class="empty"><span class="spin"></span></div>';refresh();if(pollT)clearInterval(pollT);pollT=setInterval(refresh,20000)}
 fillIcons(document);boot();document.addEventListener('visibilitychange',function(){if(!document.hidden&&sess)refresh()});
 </script>

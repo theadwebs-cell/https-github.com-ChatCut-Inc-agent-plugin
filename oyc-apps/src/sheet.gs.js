@@ -57,6 +57,7 @@ function doPost(e){
     var res=oycHandle(db,req);
     if(res.ok&&db._track)CacheService.getScriptCache().put('oyc_loc_'+db._track,JSON.stringify(db.tracking[db._track]),21600);
     if(res.ok&&res.dirty&&res.dirty.length)oycSave(db,res.dirty);
+    if(res.ok&&db._emails&&db._emails.length){try{oycBookingEmails(db._emails)}catch(me){console.log('email failed: '+me)}}
     if(res.ok&&db._notify&&db._notify.length){try{if(oycPushSend(db))oycSave(db,['devices'])}catch(pe){console.log('push failed: '+pe)}}
     return oycOut({ok:res.ok,data:res.data,error:res.error});
   }catch(err){return oycOut({ok:false,error:'Server busy, please try again ('+err.message+')'})}
@@ -94,8 +95,28 @@ function oycPushSend(db){
   if(Object.keys(dead).length){db.devices=db.devices.filter(function(d){return !dead[d.token]});return true}
   return false;
 }
+/* ================= Booking emails ================= */
+function oycEsc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function oycBookingEmails(list){
+  if(typeof OYC_BOOKING_EMAIL==='undefined'||!OYC_BOOKING_EMAIL)return;
+  list.forEach(function(b){
+    var items=(b.items||[]).map(function(i){return '<tr><td style="padding:6px 0">'+oycEsc(i.name)+' × '+oycEsc(i.qty)+'</td><td style="padding:6px 0;text-align:right">'+(i.price?'₹'+Number(i.price*i.qty).toLocaleString('en-IN'):'Inspection')+'</td></tr>'}).join('');
+    var map=(b.lat&&b.lng)?'https://www.google.com/maps?q='+b.lat+','+b.lng:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(b.address+', Hyderabad');
+    var wa='https://wa.me/91'+oycDigits(b.phone);
+    var row=function(k,v){return '<tr><td style="padding:5px 12px 5px 0;color:#777;vertical-align:top;white-space:nowrap">'+k+'</td><td style="padding:5px 0">'+v+'</td></tr>'};
+    var html='<div style="font-family:Arial,sans-serif;max-width:560px;color:#111">'+
+      '<div style="background:#000;color:#f0d79f;padding:16px 20px;border-radius:12px 12px 0 0"><b style="font-size:18px">New booking '+oycEsc(b.id)+'</b><div style="color:#ccc;font-size:13px">On Your Call · '+oycEsc(b.source)+' · '+new Date(b.created).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+'</div></div>'+
+      '<div style="border:1px solid #eee;border-top:0;padding:16px 20px;border-radius:0 0 12px 12px"><table style="font-size:14px;border-collapse:collapse">'+
+      row('Customer','<b>'+oycEsc(b.name)+'</b>')+row('Mobile','<a href="tel:+91'+oycDigits(b.phone)+'">'+oycEsc(b.phone)+'</a> · <a href="'+wa+'">WhatsApp</a>')+
+      row('Date & time','<b>'+oycEsc(b.date)+', '+oycEsc(b.slot)+'</b>')+row('Address',oycEsc(b.address)+(b.landmark?'<br><span style="color:#777">Landmark: '+oycEsc(b.landmark)+'</span>':'')+'<br><a href="'+map+'">Open in Google Maps</a>')+
+      row('Category',oycEsc(b.category))+row('Payment',oycEsc(b.payMode))+(b.notes?row('Customer note',oycEsc(b.notes)):'')+row('Start code',oycEsc(b.otp))+'</table>'+
+      '<table style="width:100%;font-size:14px;border-collapse:collapse;margin-top:12px;border-top:1px solid #eee">'+items+'<tr><td style="padding:8px 0;border-top:1px solid #eee"><b>Total</b></td><td style="padding:8px 0;border-top:1px solid #eee;text-align:right"><b>₹'+Number(b.total||0).toLocaleString('en-IN')+'</b></td></tr></table>'+
+      '<p style="margin:16px 0 0"><a href="https://onyourcall.in/oyc-admin" style="background:#c89b3c;color:#111;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:bold">Open admin panel to assign</a></p></div></div>';
+    MailApp.sendEmail({to:OYC_BOOKING_EMAIL,subject:'New OYC booking '+b.id+' – '+(b.items||[]).map(function(i){return i.name}).join(', ')+' – '+b.date+' '+b.slot,htmlBody:html,name:'On Your Call Bookings'});
+  });
+}
 /* Send yourself a test: put your phone number in, select testPush and Run. */
 function testPush(){var db=oycLoad();db._notify=[];
   db.devices.forEach(function(d){db._notify.push({role:d.role,key:String(d.key),title:'OYC test',body:'Push notifications are working!',url:''})});oycPushSend(db);console.log('Sent to '+db.devices.length+' device(s)')}
 /* Run this once from the editor (select "setup" and press Run) to create the sheets. */
-function setup(){var db=oycLoad();if(!db.services.length)db.services=JSON.parse(JSON.stringify(OYC_SEED));oycSave(db,['bookings','partners','services','devices']);DriveApp.getRootFolder();UrlFetchApp.getRequest('https://fcm.googleapis.com');}
+function setup(){var db=oycLoad();if(!db.services.length)db.services=JSON.parse(JSON.stringify(OYC_SEED));oycSave(db,['bookings','partners','services','devices']);DriveApp.getRootFolder();UrlFetchApp.getRequest('https://fcm.googleapis.com');MailApp.getRemainingDailyQuota();}
