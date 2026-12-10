@@ -111,7 +111,11 @@ function oycHandle(db,req){
   case 'adminUpdateBooking': {if(!isAdmin())return oycErr('Wrong admin PIN');var b=findB(req.id);if(!b)return oycErr('Booking not found');var f=req.fields||{};
     if(f.partnerId!==undefined){if(f.partnerId){var pp=findP(f.partnerId);if(!pp)return oycErr('Partner not found');b.partnerId=pp.id;b.partnerName=pp.name;b.partnerPhone=pp.phone;oycHist(b,'Assigned','admin → '+pp.name);note('partner',pp.id,'New job request',svcs(b)+' · '+when(b)+'. Open the app to accept.',PART);custNote(b,'Assigned')}
       else{b.partnerId='';b.partnerName='';b.partnerPhone='';oycHist(b,'Pending','admin unassigned')}}
-    ['date','slot','address','landmark','notes','adminNotes','total','payMode','name'].forEach(function(k){if(f[k]!==undefined)b[k]=f[k]});
+    if(f.phone!==undefined){var ph=oycDigits(f.phone).replace(/^(91|0)(?=\d{10}$)/,'');if(ph.length!==10)return oycErr('Enter a valid 10-digit mobile number');if(ph!==oycDigits(b.phone))oycHist(b,'Details updated','admin changed mobile '+b.phone+' → '+ph);b.phone=ph}
+    if(f.name!==undefined){f.name=String(f.name).trim();if(!f.name)return oycErr('Customer name cannot be empty');if(f.name!==b.name)oycHist(b,'Details updated','admin changed name '+b.name+' → '+f.name)}
+    if(f.items!==undefined){var it=(f.items||[]).map(function(i){return {id:String(i.id||''),name:String(i.name||''),qty:Math.max(1,Math.round(Number(i.qty)||1)),price:Math.max(0,Number(i.price)||0)}}).filter(function(i){return i.name});if(!it.length)return oycErr('A booking needs at least one service');
+      if(JSON.stringify(it)!==JSON.stringify(b.items||[]))oycHist(b,'Details updated','admin changed services');b.items=it}
+    ['date','slot','address','landmark','notes','adminNotes','total','payMode','name','category','amountPaid','lat','lng'].forEach(function(k){if(f[k]!==undefined)b[k]=f[k]});
     if(f.status&&f.status!==b.status){oycHist(b,f.status,'admin');custNote(b,f.status);if(f.status==='Cancelled'&&b.partnerId)note('partner',b.partnerId,'Job cancelled','Job '+b.id+' ('+svcs(b)+') was cancelled.',PART)}b.updated=oycNow();return oycOk(oycPub(b),['bookings'])}
   case 'adminRefund': {if(!isAdmin())return oycErr('Wrong admin PIN');var b=findB(req.id);if(!b)return oycErr('Booking not found');
     var amt=Math.round(Number(req.amount)||0),max=Number(b.amountPaid)||Number(b.total)||0;
@@ -122,6 +126,13 @@ function oycHandle(db,req){
     oycHist(b,'Refunded ₹'+amt,'admin · '+b.refundMode);
     note('customer',oycDigits(b.phone),'Refund processed','₹'+amt+' has been refunded for booking '+b.id+' via '+b.refundMode+'.',CUST+'#b='+b.id);
     b.updated=oycNow();return oycOk(oycPub(b),['bookings'])}
+  case 'adminEditCustomer': {if(!isAdmin())return oycErr('Wrong admin PIN');var old=oycDigits(req.oldPhone),nm=String(req.name||'').trim(),ph=oycDigits(req.phone).replace(/^(91|0)(?=\d{10}$)/,'');
+    if(!nm)return oycErr('Customer name cannot be empty');if(ph.length!==10)return oycErr('Enter a valid 10-digit mobile number');
+    var list=db.bookings.filter(function(x){return oycDigits(x.phone)===old});if(!list.length)return oycErr('Customer not found');
+    list.forEach(function(x){var ch=[];if(x.name!==nm)ch.push('name');if(oycDigits(x.phone)!==ph)ch.push('mobile');
+      var open=['Completed','Cancelled'].indexOf(x.status)<0;if(req.address&&(req.allAddr||open)&&x.address!==req.address){x.address=String(req.address);x.landmark=String(req.landmark||'');ch.push('address')}
+      if(ch.length){x.name=nm;x.phone=ph;oycHist(x,'Details updated','admin changed customer '+ch.join(', '));x.updated=oycNow()}});
+    return oycOk({count:list.length,phone:ph},['bookings'])}
   case 'adminSavePartner': {if(!isAdmin())return oycErr('Wrong admin PIN');var p=req.partner||{};
     if(!p.name||oycDigits(p.phone).length!==10)return oycErr('Partner needs a name and 10-digit mobile');
     var ex=p.id?findP(p.id):null;
