@@ -185,7 +185,7 @@ body{background:#f2f2f2}
       <label class="doc" id="d-aadhaarBack"><input type="file" accept="image/*" onchange="pickDoc('aadhaarBack',this)"><img alt=""><span><i data-ic="shield"></i><b>Aadhaar back</b><small>Address side</small></span><em>Change</em></label>
     </div>
     <p class="muted small" style="margin-top:8px">Take a photo or choose from your gallery. Documents are stored privately and used only by OYC for verification.</p>
-    <label class="lbl">Services you offer</label><div class="skills" id="rSkills"></div>
+    <label class="lbl">AC &amp; repair services you offer</label><div class="skills" id="rSkills"></div>
     <label class="lbl">Area you work in</label><input class="inp" id="rZone" placeholder="e.g. Kukatpally, Madhapur, Gachibowli">
     <label class="lbl">Experience / notes</label><textarea class="inp" id="rNotes" placeholder="Years of experience, tools you have…"></textarea>
     <label class="lbl">Create a 4-digit PIN</label><input class="inp pin" id="rPin" type="password" inputmode="numeric" maxlength="4" placeholder="••••">
@@ -588,7 +588,7 @@ function fmtAadhaar(i){var d=i.value.replace(/\D/g,'').slice(0,12);i.value=d.rep
 function shrink(file,max){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){var sc=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.8))};im.onerror=rej;im.src=r.result};r.onerror=rej;r.readAsDataURL(file)})}
 function pickDoc(k,inp){var f=inp.files&&inp.files[0];if(!f)return;if(!/^image\//.test(f.type))return toast('Please choose a photo (JPG or PNG)');var t=$('#d-'+k);t.classList.add('busy');
   shrink(f,k==='photo'?700:1400).then(function(d){regDocs[k]=d;t.querySelector('img').src=d;t.classList.remove('busy');t.classList.add('ok')}).catch(function(){t.classList.remove('busy');toast('Could not read this photo. Please try another one.')})}
-function drawReg(){fillIcons($('#s-reg'));$('#rSkills').innerHTML=CATS.map(function(c){return '<span class="chip" onclick="this.classList.toggle(\'on\')">'+esc(c.name)+'</span>'}).join('')}
+function drawReg(){fillIcons($('#s-reg'));$('#rSkills').innerHTML=['ac','elec','plumb','carp'].map(catOf).map(function(c){return '<span class="chip" onclick="this.classList.toggle(\'on\')">'+esc(c.name)+'</span>'}).join('')}
 function register(btn){var sk=$$('#rSkills .chip.on').map(function(c){return c.textContent});var adh=$('#rAadhaar').value.replace(/\D/g,'');
   if(adh.length!==12)return toast('Enter your 12-digit Aadhaar number');if(!regDocs.photo)return toast('Upload your passport size photo');if(!regDocs.aadhaarFront||!regDocs.aadhaarBack)return toast('Upload both sides of your Aadhaar card');if(!sk.length)return toast('Select the services you offer');
   busy(btn,true,'Uploading documents…');api('partnerApply',{partner:{name:$('#rName').value.trim(),phone:$('#rPhone').value,pin:$('#rPin').value.trim(),skills:sk.join(', '),zone:$('#rZone').value.trim(),notes:$('#rNotes').value.trim(),aadhaar:adh,docs:regDocs}})
