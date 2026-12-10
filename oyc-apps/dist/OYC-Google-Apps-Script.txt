@@ -167,9 +167,11 @@ function doPost(e){
     var db=oycLoad();
     if(OYC_ADMIN_PIN)db.settings.adminPin=OYC_ADMIN_PIN;
     if(!db.services.length){db.services=JSON.parse(JSON.stringify(OYC_SEED));oycSave(db,['services'])}
-    if(req.action==='partnerApply'&&req.partner&&req.partner.docs)oycSaveDocs(req.partner);
+    if(req.action==='partnerApply'&&req.partner&&req.partner.docs){
+      try{oycSaveDocs(req.partner)}catch(de){var miss='NOT SAVED - collect on WhatsApp ('+String(de.message||de).slice(0,60)+')';console.log('docs failed: '+de);
+        delete req.partner.docs;req.partner.photo=req.partner.photo||miss;req.partner.aadhaarFront=req.partner.aadhaarFront||miss;req.partner.aadhaarBack=req.partner.aadhaarBack||miss}}
     if(req.action==='trackBooking'||req.action==='adminTrack'){var tc=CacheService.getScriptCache().get('oyc_loc_'+req.id);if(tc)db.tracking={};if(tc)db.tracking[req.id]=JSON.parse(tc)}
-    if(req.action==='adminSavePartner'&&req.partner&&req.partner.docs&&String(req.pin||'')===String(db.settings.adminPin))oycSaveDocs(req.partner);
+    if(req.action==='adminSavePartner'&&req.partner&&req.partner.docs&&String(req.pin||'')===String(db.settings.adminPin)){try{oycSaveDocs(req.partner)}catch(de){delete req.partner.docs;console.log('docs failed: '+de)}}
     var res=oycHandle(db,req);
     if(res.ok&&db._track)CacheService.getScriptCache().put('oyc_loc_'+db._track,JSON.stringify(db.tracking[db._track]),21600);
     if(res.ok&&res.dirty&&res.dirty.length)oycSave(db,res.dirty);
