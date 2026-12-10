@@ -514,6 +514,9 @@ var OYC={
   PARTNER:'https://onyourcall.in/oyc-partner',
   ADMIN:'https://onyourcall.in/oyc-admin',
   PRIVACY:'https://onyourcall.in/privacy',
+  /* Categories customers can book right now (others are hidden, not deleted). Add ids to bring them back:
+     salonw, salonm, clean, pest, elec, plumb, carp, ac, paint */
+  LIVE_CATS:['ac'],
   /* Store links – set the *_LIVE flags to true once each app is published */
   PLAY_URL:'https://play.google.com/store/apps/details?id=in.onyourcall.app',PLAY_LIVE:false,
   IOS_URL:'',IOS_LIVE:false
@@ -589,11 +592,11 @@ var SERVICES=[
  ['ac3','ac','AC','AC gas refill & leak check',2800,'90 mins','Leak detection and fixing|Gas top-up as required|Cooling performance test'],
  ['ac4','ac','AC','Split AC installation',1699,'90 mins','Indoor & outdoor unit mounting|Standard copper piping connection|Demo after installation'],
  ['ac5','ac','AC','Split AC uninstallation',699,'45 mins','Gas pumped down safely|Indoor & outdoor units removed|Units packed for moving'],
- ['ac6','ac','Appliances','Refrigerator repair',299,'Visit','Not cooling, noise, water leakage|Quote shared before repair|Genuine spare parts on request'],
- ['ac7','ac','Appliances','Washing machine repair',299,'Visit','Not spinning, draining or starting|Top & front load machines|Quote shared before repair'],
- ['ac8','ac','Appliances','Water purifier (RO) service',399,'45 mins','Filter check & cleaning|TDS check|Filter replacement at extra cost'],
- ['ac9','ac','Appliances','Geyser repair',299,'Visit','Not heating, leakage, tripping|Electric & gas geysers|Quote shared before repair'],
- ['ac10','ac','Appliances','Microwave repair',299,'Visit','Not heating or not starting|Solo, grill & convection|Quote shared before repair'],
+ ['ac6','ac','Repair','Refrigerator repair',299,'Visit','Not cooling, noise, water leakage|Quote shared before repair|Genuine spare parts on request'],
+ ['ac7','ac','Repair','Washing machine repair',299,'Visit','Not spinning, draining or starting|Top & front load machines|Quote shared before repair'],
+ ['ac8','ac','Repair','Water purifier (RO) service',399,'45 mins','Filter check & cleaning|TDS check|Filter replacement at extra cost'],
+ ['ac9','ac','Repair','Geyser repair',299,'Visit','Not heating, leakage, tripping|Electric & gas geysers|Quote shared before repair'],
+ ['ac10','ac','Repair','Microwave repair',299,'Visit','Not heating or not starting|Solo, grill & convection|Quote shared before repair'],
  ['el1','elec','Switch & socket','Switchboard / socket repair',99,'30 mins','Repair or replace 1 switch / socket|Loose connection fixing|Spare parts at extra cost'],
  ['el2','elec','Fan','Ceiling fan installation',149,'30 mins','Installation of 1 ceiling fan|Old fan removal on request|Speed & wobble check'],
  ['el3','elec','Fan','Fan repair',199,'45 mins','Noise, slow speed, not working|Capacitor replacement at extra cost|Regulator check'],
@@ -646,12 +649,13 @@ var SERVICES=[
 var SIMG={"pt3": "https://media.flexifunnels.io/33238/images/oyc-pt3_dsr5dytz.png", "pt2": "https://media.flexifunnels.io/33238/images/oyc-pt2_drbwfite.png", "pt1": "https://media.flexifunnels.io/33238/images/oyc-pt1_djkxh444.png", "ac10": "https://media.flexifunnels.io/33238/images/oyc-ac10_myecctom.png", "ac9": "https://media.flexifunnels.io/33238/images/oyc-ac9_ajhjwzmf.png", "ac8": "https://media.flexifunnels.io/33238/images/oyc-ac8_37f0dsct.png", "ac7": "https://media.flexifunnels.io/33238/images/oyc-ac7_lebpmcwi.png", "ac6": "https://media.flexifunnels.io/33238/images/oyc-ac6_wlzfo4sh.png", "ac5": "https://media.flexifunnels.io/33238/images/oyc-ac5_1cmjb5mj.png", "ac4": "https://media.flexifunnels.io/33238/images/oyc-ac4_4t5vvduw.png", "ac3": "https://media.flexifunnels.io/33238/images/oyc-ac3_bodxcjox.png", "ac2": "https://media.flexifunnels.io/33238/images/oyc-ac2_xjr5yhrt.png", "ac1": "https://media.flexifunnels.io/33238/images/oyc-ac1_flb3wyxp.png", "cp5": "https://media.flexifunnels.io/33238/images/oyc-cp5_vstpmst9.png", "cp4": "https://media.flexifunnels.io/33238/images/oyc-cp4_iarc7m5q.png", "cp3": "https://media.flexifunnels.io/33238/images/oyc-cp3_qcmcgbfe.png", "cp2": "https://media.flexifunnels.io/33238/images/oyc-cp2_t4jhrzgp.png", "cp1": "https://media.flexifunnels.io/33238/images/oyc-cp1_qrafwin0.png", "pl7": "https://media.flexifunnels.io/33238/images/oyc-pl7_j0bb03e0.png", "pl6": "https://media.flexifunnels.io/33238/images/oyc-pl6_vwmjbawo.png", "pl5": "https://media.flexifunnels.io/33238/images/oyc-pl5_d3n6y5zz.png", "pl4": "https://media.flexifunnels.io/33238/images/oyc-pl4_hjvnsy1p.png", "pl3": "https://media.flexifunnels.io/33238/images/oyc-pl3_kczqf1ia.png", "pl2": "https://media.flexifunnels.io/33238/images/oyc-pl2_7yddreao.png", "pl1": "https://media.flexifunnels.io/33238/images/oyc-pl1_u60tmlfe.png", "el7": "https://media.flexifunnels.io/33238/images/oyc-el7_wbnkvgub.png", "el6": "https://media.flexifunnels.io/33238/images/oyc-el6_clffcoah.png", "el5": "https://media.flexifunnels.io/33238/images/oyc-el5_4erdhmdt.png", "el4": "https://media.flexifunnels.io/33238/images/oyc-el4_xwmjbzfe.png", "el3": "https://media.flexifunnels.io/33238/images/oyc-el3_djtxzfc6.png", "el2": "https://media.flexifunnels.io/33238/images/oyc-el2_fii7nztt.png", "el1": "https://media.flexifunnels.io/33238/images/oyc-el1_qvhomvbv.png", "pc4": "https://media.flexifunnels.io/33238/images/oyc-pc4_pprrzzy5.png", "pc3": "https://media.flexifunnels.io/33238/images/oyc-pc3_lyuqlz4x.png", "pc2": "https://media.flexifunnels.io/33238/images/oyc-pc2_tolmdeil.png", "pc1": "https://media.flexifunnels.io/33238/images/oyc-pc1_sge3gyt3.png", "cl7": "https://media.flexifunnels.io/33238/images/oyc-cl7_2fliyqmo.png", "cl6": "https://media.flexifunnels.io/33238/images/oyc-cl6_1kipjs4h.png", "cl5": "https://media.flexifunnels.io/33238/images/oyc-cl5_hvhjooud.png", "cl4": "https://media.flexifunnels.io/33238/images/oyc-cl4_of9mwdbn.png", "cl3": "https://media.flexifunnels.io/33238/images/oyc-cl3_us3deisx.png", "cl2": "https://media.flexifunnels.io/33238/images/oyc-cl2_po4cnr7f.png", "cl1": "https://media.flexifunnels.io/33238/images/oyc-cl1_dagvgv1z.png", "sm7": "https://media.flexifunnels.io/33238/images/oyc-sm7_46glghjl.png", "sm6": "https://media.flexifunnels.io/33238/images/oyc-sm6_yhwnqr0b.png", "sm5": "https://media.flexifunnels.io/33238/images/oyc-sm5_usvx9xkq.png", "sm4": "https://media.flexifunnels.io/33238/images/oyc-sm4_xvmerqnt.png", "sm3": "https://media.flexifunnels.io/33238/images/oyc-sm3_po208yjm.png", "sm2": "https://media.flexifunnels.io/33238/images/oyc-sm2_sg3d7l59.png", "sm1": "https://media.flexifunnels.io/33238/images/oyc-sm1_mmnvoyi6.png", "sw8": "https://media.flexifunnels.io/33238/images/oyc-sw8_fg1yi1py.png", "sw7": "https://media.flexifunnels.io/33238/images/oyc-sw7_dus6eyok.png", "sw6": "https://media.flexifunnels.io/33238/images/oyc-sw6_uecbhxvc.png", "sw5": "https://media.flexifunnels.io/33238/images/oyc-sw5_7tqerbsq.png", "sw4": "https://media.flexifunnels.io/33238/images/oyc-sw4_bs62jnmt.png", "sw3": "https://media.flexifunnels.io/33238/images/oyc-sw3_hxpgauqn.png", "sw2": "https://media.flexifunnels.io/33238/images/oyc-sw2_guy0l6be.png", "sw1": "https://media.flexifunnels.io/33238/images/oyc-sw1_meqb1585.png"};
 function svcPic(s){return SIMG[s.id]||catOf(s.cat).img}
 function skillLabel(c){return c.id==='ac'?'AC & Repair Services':c.name}
+function catLive(id){return !OYC.LIVE_CATS||OYC.LIVE_CATS.indexOf(id)>=0}
 function catOf(id){for(var i=0;i<CATS.length;i++)if(CATS[i].id===id)return CATS[i];return CATS[0]}
 function svcOf(id){for(var i=0;i<SERVICES.length;i++)if(SERVICES[i].id===id)return SERVICES[i];return null}
 function applyCatalog(c){if(!c)return;var P=c.prices||{},O=c.off||{};SERVICES.forEach(function(s){if(P[s.id]!==undefined&&P[s.id]!=='')s.price=Number(P[s.id]);s.off=!!O[s.id]});if(c.wa)OYC.WA=String(c.wa).replace(/\D/g,'');
   (c.services||[]).forEach(function(r){var id=String(r.id||'').trim();if(!id)return;var cat=null;var rc=String(r.category).trim().toLowerCase();if(rc==='ac & appliance repair')rc='ac & repair services';CATS.forEach(function(k){if(k.id===String(r.category).trim()||k.name.toLowerCase()===rc)cat=k.id});
     var sv=svcOf(id);if(!sv){if(!cat)return;sv={id:id,cat:cat,sub:'',name:'',price:0,dur:'',pts:[]};SERVICES.push(sv)}
-    if(cat)sv.cat=cat;if(r.subcategory)sv.sub=String(r.subcategory);if(r.name)sv.name=String(r.name);var pr=String(r.price).replace(/[^\d.]/g,'');if(pr!=='')sv.price=Number(pr);
+    if(cat)sv.cat=cat;if(r.subcategory)sv.sub=(sv.cat==='ac'&&/^appliances$/i.test(String(r.subcategory).trim()))?'Repair':String(r.subcategory);if(r.name)sv.name=String(r.name);var pr=String(r.price).replace(/[^\d.]/g,'');if(pr!=='')sv.price=Number(pr);
     if(r.duration)sv.dur=String(r.duration);if(r.details)sv.pts=String(r.details).split('|').map(function(x){return x.trim()}).filter(Boolean);
     sv.off=/^(no|n|off|0|false|hide|hidden)$/i.test(String(r.active||'').trim())});}
 function rupee(n){n=Number(n)||0;return '₹'+n.toLocaleString('en-IN')}
@@ -665,7 +669,8 @@ function fmtDate(d){if(!d)return 'Date to be confirmed';var x=new Date(d+'T00:00
 function fmtTime(iso){if(!iso)return '';var x=new Date(iso);return isNaN(x)?iso:x.toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}
 function mapEmbed(b){var q=(b.lat&&b.lng)?(b.lat+','+b.lng):((b.address||'')+' Hyderabad');return 'https://maps.google.com/maps?q='+encodeURIComponent(q)+'&z=16&output=embed'}
 function mapLink(b){var q=(b.lat&&b.lng)?(b.lat+','+b.lng):((b.address||'')+(b.landmark?', '+b.landmark:'')+', Hyderabad');return 'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(q)}
-function waLink(num,text){return 'https://wa.me/'+String(num).replace(/\D/g,'').replace(/^(\d{10})$/,'91$1')+'?text='+encodeURIComponent(text)}
+function waNum(num){var d=String(num==null?'':num).replace(/\D/g,'').replace(/^0+/,'');if(d.length===10)d='91'+d;return d}
+function waLink(num,text){return 'https://api.whatsapp.com/send/?phone='+waNum(num)+'&text='+encodeURIComponent(text)+'&type=phone_number&app_absent=0'}
 function itemsText(b){return (b.items||[]).map(function(i){return '• '+i.name+' x'+i.qty+(i.price?' – '+rupee(i.price*i.qty):'')}).join('\n')}
 var STATUS_FLOW=['Pending','Assigned','Accepted','On the way','In progress','Completed'];
 var STATUS_LABEL={'Pending':'Finding a professional','Assigned':'Professional assigned','Accepted':'Professional confirmed','On the way':'Professional on the way','In progress':'Service in progress','Completed':'Completed','Cancelled':'Cancelled'};
@@ -759,21 +764,25 @@ function needLogin(then){if(user)return true;window._afterLogin=then;$('#lgPhone
 function svcImg(s){return svcPic(s)}
 function miniCard(s){return '<div class="mini" onclick="openCat(\''+s.cat+'\',\''+s.sub+'\')"><img src="'+svcImg(s)+'" alt="'+esc(s.name)+'" loading="lazy"><b>'+esc(s.name)+'</b><span>'+priceLabel(s)+'</span></div>'}
 function renderHome(){
-  $('#catGrid').innerHTML=CATS.map(function(c){return '<div class="cat" onclick="openCat(\''+c.id+'\')"><div class="ci">'+ic(c.id,30,1.7)+'</div>'+esc(c.short)+'</div>'}).join('');
-  var bn=[['ac','Summer ready','AC service starting at '+rupee(svcOf('ac1').price),IMG.ac],['clean','Deep clean','Bathroom cleaning from '+rupee(svcOf('cl1').price),IMG.clean],['salonw','Salon at home','Waxing, facials & spa at your doorstep',IMG.salonw],['salonm','Men’s grooming','Haircut at home from '+rupee(svcOf('sm1').price),IMG.salonm],['paint','Painting','Free inspection & written quote',IMG.paint]];
-  $('#banners').innerHTML=bn.map(function(b){return '<div class="banner" onclick="openCat(\''+b[0]+'\')"><img src="'+b[3]+'" alt="'+esc(b[2])+'"><div class="ov"><small>'+b[1]+'</small><b>'+b[2]+'</b><i>Book now</i></div></div>'}).join('');
-  var vis=SERVICES.filter(function(s){return !s.off});
-  $('#mostBooked').innerHTML=['ac1','cl1','sm1','sw1','el2','pl4','pc1','ac7'].map(svcOf).filter(function(s){return s&&!s.off}).map(miniCard).join('');
-  $('#rowSalon').innerHTML=vis.filter(function(s){return s.cat==='salonw'}).map(miniCard).join('');
-  $('#rowClean').innerHTML=vis.filter(function(s){return s.cat==='clean'||s.cat==='pest'}).map(miniCard).join('');
-  $('#rowRepair').innerHTML=vis.filter(function(s){return ['elec','plumb','carp'].indexOf(s.cat)>=0}).map(miniCard).join('');
+  var live=CATS.filter(function(c){return catLive(c.id)}),vis=SERVICES.filter(function(s){return !s.off&&catLive(s.cat)});
+  if(live.length===1){var c0=live[0],subs=[];vis.forEach(function(s){if(subs.indexOf(s.sub)<0)subs.push(s.sub)});
+    $('#catGrid').innerHTML=subs.map(function(sb){var icon=/repair/i.test(sb)?'plumb':/visit/i.test(sb)?'pin':c0.id;return '<div class="cat" onclick="openCat(\''+c0.id+'\',\''+esc(sb)+'\')"><div class="ci">'+ic(icon,30,1.7)+'</div>'+esc(sb)+'</div>'}).join('')+'<div class="cat" onclick="openCat(\''+c0.id+'\')"><div class="ci">'+ic('grid',30,1.7)+'</div>All '+esc(c0.short)+'</div>';}
+  else $('#catGrid').innerHTML=live.map(function(c){return '<div class="cat" onclick="openCat(\''+c.id+'\')"><div class="ci">'+ic(c.id,30,1.7)+'</div>'+esc(c.short)+'</div>'}).join('');
+  var bn=[['ac','Summer ready','AC service starting at '+rupee(svcOf('ac1').price),IMG.ac,'AC'],['ac','Repairs at home','Fridge, washing machine & more from '+rupee(svcOf('ac6').price),svcPic(svcOf('ac6')),'Repair'],['ac','Installation','Split AC installation by experts',svcPic(svcOf('ac4')),'AC'],['clean','Deep clean','Bathroom cleaning from '+rupee(svcOf('cl1').price),IMG.clean],['salonw','Salon at home','Waxing, facials & spa at your doorstep',IMG.salonw],['salonm','Men’s grooming','Haircut at home from '+rupee(svcOf('sm1').price),IMG.salonm],['paint','Painting','Free inspection & written quote',IMG.paint]].filter(function(b){return catLive(b[0])});
+  $('#banners').innerHTML=bn.map(function(b){return '<div class="banner" onclick="openCat(\''+b[0]+'\''+(b[4]?',\''+b[4]+'\'':'')+')"><img src="'+b[3]+'" alt="'+esc(b[2])+'"><div class="ov"><small>'+b[1]+'</small><b>'+b[2]+'</b><i>Book now</i></div></div>'}).join('');
+  var mb=['ac1','ac2','ac6','ac7','ac3','ac8','cl1','sm1','sw1','el2','pl4','pc1'].map(svcOf).filter(function(s){return s&&!s.off&&catLive(s.cat)});if(mb.length<4)mb=vis.slice(0,8);
+  $('#mostBooked').innerHTML=mb.slice(0,8).map(miniCard).join('');
+  var rows;if(live.length===1){var sbs=[];vis.forEach(function(s){if(sbs.indexOf(s.sub)<0)sbs.push(s.sub)});rows=sbs.slice(0,3).map(function(sb){return [(/repair/i.test(sb)?'Appliance repair':sb+' services'),vis.filter(function(s){return s.sub===sb})]})}
+  else rows=[['Salon for Women',vis.filter(function(s){return s.cat==='salonw'})],['Cleaning & pest control',vis.filter(function(s){return s.cat==='clean'||s.cat==='pest'})],['Home repairs',vis.filter(function(s){return ['elec','plumb','carp'].indexOf(s.cat)>=0})]];
+  ['rowSalon','rowClean','rowRepair'].forEach(function(id,k){var el=$('#'+id),r=rows[k],hd=el.previousElementSibling;if(!r||!r[1].length){el.style.display='none';hd.style.display='none';return}
+    el.style.display='';hd.style.display='';hd.querySelector('h3').textContent=r[0];el.innerHTML=r[1].map(miniCard).join('')});
   var a=addrs[selAddr];$('#dLoc').textContent=a?a.tag+' – '+a.address:'Select location';$('#locLabel').textContent=a?a.tag:'Select location';$('#locText').textContent=a?a.address:'Tap to add your service address';
   $('#helpWa').innerHTML=WA_SVG+'Chat';$('#helpWa').href=waLink(OYC.WA,'Hi OYC, I need help with a home service.');
 }
 /* category */
 function openCat(id,sub){curCat=id;curSub=sub||'';go('cat')}
 function renderCat(){var c=catOf(curCat);$('#cImg').src=c.img;$('#cImg').alt=c.name;$('#cTitle').textContent=c.name;
-  var list=SERVICES.filter(function(s){return s.cat===curCat&&!s.off}),subs=[];list.forEach(function(s){if(subs.indexOf(s.sub)<0)subs.push(s.sub)});
+  var list=SERVICES.filter(function(s){return s.cat===curCat&&!s.off}),subs=[];list.forEach(function(s){if(subs.indexOf(s.sub)<0)subs.push(s.sub)});subs.sort(function(x,y){return (y==='Visit')-(x==='Visit')});
   $('#cSubs').innerHTML=subs.map(function(x){return '<span class="chip'+(x===curSub?' on':'')+'" onclick="jumpSub(\''+esc(x)+'\')">'+esc(x)+'</span>'}).join('');
   var h='';subs.forEach(function(x){h+='<div id="sub-'+x.replace(/\W/g,'')+'" style="scroll-margin-top:64px"><h3 style="padding:20px 16px 0;font-size:19px">'+esc(x)+'</h3>'+list.filter(function(s){return s.sub===x}).map(svcRow).join('')+'</div>'});
   $('#cList').innerHTML=h||'<div class="empty">No services available right now.</div>';
@@ -792,7 +801,7 @@ function cartCount(){return cartItems().reduce(function(a,i){return a+i.qty},0)}
 function updateCartBar(){var n=cartCount();var dc=$('#dCnt');if(dc){dc.textContent=n;dc.classList.toggle('hide',!n)}drawAside();$('#cartCnt').textContent=n;$('#cartCnt').classList.toggle('hide',!n);$('#cbTotal').textContent=rupee(cartTotal())+' · '+n+' item'+(n>1?'s':'');$('#cartbar').classList.toggle('on',n>0&&(cur==='cat'||cur==='search'))}
 
 /* search */
-function doSearch(){var q=$('#q').value.trim().toLowerCase();var r=SERVICES.filter(function(s){return !s.off&&(!q||(s.name+' '+catOf(s.cat).name+' '+s.sub).toLowerCase().indexOf(q)>=0)});if(!q)r=['ac1','cl1','sm1','sw1','el2','pl4','pc1','cp2'].map(svcOf);
+function doSearch(){var q=$('#q').value.trim().toLowerCase();var r=SERVICES.filter(function(s){return !s.off&&catLive(s.cat)&&(!q||(s.name+' '+catOf(s.cat).name+' '+s.sub).toLowerCase().indexOf(q)>=0)});if(!q){r=['ac1','ac2','ac6','ac7','ac3','cl1','sm1','sw1','el2','pl4','pc1','cp2'].map(svcOf).filter(function(x){return x&&!x.off&&catLive(x.cat)}).slice(0,8)}
   $('#sresults').innerHTML=(q?'':'<p class="muted" style="padding:14px 16px 4px;font-weight:600">Trending searches</p>')+(r.length?r.map(function(s){return '<div class="sres" onclick="openCat(\''+s.cat+'\',\''+s.sub+'\')"><img src="'+svcImg(s)+'" alt=""><div class="grow"><b style="font-weight:600">'+esc(s.name)+'</b><div class="muted">'+esc(catOf(s.cat).name)+' · '+priceLabel(s)+'</div></div>'+ic('right',18)+'</div>'}).join(''):'<div class="empty">No results. Try “AC”, “cleaning” or “haircut”.</div>')}
 
 /* cart & checkout */
