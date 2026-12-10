@@ -86,7 +86,8 @@ body{background:#f2f2f2}
 .cat{display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;font-size:12px;line-height:1.25;cursor:pointer;font-weight:500}
 .cat .ci{width:64px;height:64px;border-radius:14px;background:var(--goldbg);display:grid;place-items:center;color:var(--ink)}
 .cat .ci svg{color:var(--gold2)}
-.cat .ci{position:relative}.cat.soon{opacity:.55}.cat.soon .ci{filter:grayscale(1)}.cat .ci em{position:absolute;top:-6px;right:-6px;background:#111;color:#f0d79f;font-style:normal;font-size:9px;font-weight:700;padding:2px 6px;border-radius:8px;letter-spacing:.03em}
+.cat.soon{color:var(--ink2)}.cat.soon .ci{background:#f3f3f3}.cat.soon .ci svg{color:#9a9a9a}.cat em{display:inline-block;margin-top:2px;background:#111;color:#f0d79f;font-style:normal;font-size:10px;font-weight:700;padding:2px 8px;border-radius:10px;white-space:nowrap}
+.mini.soonc{position:relative}.mini.soonc img{filter:grayscale(.6) brightness(.8)}.mini.soonc i{position:absolute;top:8px;left:8px;background:#111;color:#f0d79f;font-style:normal;font-size:11px;font-weight:700;padding:3px 9px;border-radius:10px}
 .hs{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 16px 4px;scrollbar-width:none}
 .hs::-webkit-scrollbar{display:none}
 .banner{flex:0 0 86%;scroll-snap-align:start;border-radius:16px;overflow:hidden;position:relative;height:170px;cursor:pointer;background:#222}
@@ -277,6 +278,8 @@ body.native .getapp,body.native .getapp-d,body.native .getapp-row{display:none!i
   <div class="hs" id="rowClean"></div>
   <div class="sec"><h3>Home repairs</h3></div>
   <div class="hs" id="rowRepair"></div>
+  <div class="sec" id="soonHd"><h3>Coming soon</h3></div>
+  <div class="hs" id="soonRow"></div>
   <div class="sec"><h3>Why book with OYC</h3></div>
   <div class="promise">
     <div><span class="pi" data-i="tag"></span><b>Prices upfront</b>See the price before you book.</div>
@@ -777,13 +780,14 @@ function renderHome(){
   var live=(OYC.LIVE_CATS?OYC.LIVE_CATS.map(function(id){return CATS.filter(function(c){return c.id===id})[0]}):CATS).filter(Boolean),vis=SERVICES.filter(function(s){return !s.off&&catLive(s.cat)});
   if(live.length===1){var c0=live[0],subs=[];vis.forEach(function(s){if(subs.indexOf(s.sub)<0)subs.push(s.sub)});
     $('#catGrid').innerHTML=subs.map(function(sb){var icon=/repair/i.test(sb)?'plumb':/visit/i.test(sb)?'pin':c0.id;return '<div class="cat" onclick="openCat(\''+c0.id+'\',\''+esc(sb)+'\')"><div class="ci">'+ic(icon,30,1.7)+'</div>'+esc(sb)+'</div>'}).join('')+'<div class="cat" onclick="openCat(\''+c0.id+'\')"><div class="ci">'+ic('grid',30,1.7)+'</div>All '+esc(c0.short)+'</div>';}
-  else $('#catGrid').innerHTML=live.map(function(c){return '<div class="cat" onclick="openCat(\''+c.id+'\')"><div class="ci">'+ic(c.id,30,1.7)+'</div>'+esc(c.short)+'</div>'}).join('')+CATS.filter(function(c){return !catLive(c.id)}).map(function(c){return '<div class="cat soon" onclick="soon(\''+c.id+'\')"><div class="ci">'+ic(c.id,30,1.7)+'<em>Soon</em></div>'+esc(c.short)+'</div>'}).join('');
+  else $('#catGrid').innerHTML=live.map(function(c){return '<div class="cat" onclick="openCat(\''+c.id+'\')"><div class="ci">'+ic(c.id,30,1.7)+'</div>'+esc(c.short)+'</div>'}).join('')+CATS.filter(function(c){return !catLive(c.id)}).map(function(c){return '<div class="cat soon" onclick="soon(\''+c.id+'\')"><div class="ci">'+ic(c.id,30,1.7)+'</div>'+esc(c.short)+'<em>Coming soon</em></div>'}).join('');
   var bn=[['ac','Summer ready','AC service starting at '+rupee(svcOf('ac1').price),IMG.ac,'AC'],['ac','Repairs at home','Fridge, washing machine & more from '+rupee(svcOf('ac6').price),svcPic(svcOf('ac6')),'Repair'],['ac','Installation','Split AC installation by experts',svcPic(svcOf('ac4')),'AC'],['elec','Electrician','Fan, switch & light work from '+rupee(svcOf('el1').price),svcPic(svcOf('el2'))],['plumb','Plumber','Tap & leakage repair from '+rupee(svcOf('pl1').price),svcPic(svcOf('pl3'))],['clean','Deep clean','Bathroom cleaning from '+rupee(svcOf('cl1').price),IMG.clean],['salonw','Salon at home','Waxing, facials & spa at your doorstep',IMG.salonw],['salonm','Men’s grooming','Haircut at home from '+rupee(svcOf('sm1').price),IMG.salonm],['paint','Painting','Free inspection & written quote',IMG.paint]].filter(function(b){return catLive(b[0])});
   $('#banners').innerHTML=bn.map(function(b){return '<div class="banner" onclick="openCat(\''+b[0]+'\''+(b[4]?',\''+b[4]+'\'':'')+')"><img src="'+b[3]+'" alt="'+esc(b[2])+'"><div class="ov"><small>'+b[1]+'</small><b>'+b[2]+'</b><i>Book now</i></div></div>'}).join('');
   var mb=['ac1','ac6','el2','pl4','ac2','ac7','el1','pl1','ac3','ac8','cl1','sm1','sw1','el2','pl4','pc1'].map(svcOf).filter(function(s){return s&&!s.off&&catLive(s.cat)});if(mb.length<4)mb=vis.slice(0,8);
   $('#mostBooked').innerHTML=mb.slice(0,8).map(miniCard).join('');
   var rows;if(live.length===1){var sbs=[];vis.forEach(function(s){if(sbs.indexOf(s.sub)<0)sbs.push(s.sub)});rows=sbs.slice(0,3).map(function(sb){return [(/repair/i.test(sb)?'Appliance repair':sb+' services'),vis.filter(function(s){return s.sub===sb})]})}
   else rows=live.slice(0,3).map(function(c){return [c.name,vis.filter(function(s){return s.cat===c.id})]});
+  var sc=CATS.filter(function(c){return !catLive(c.id)});$('#soonHd').style.display=$('#soonRow').style.display=sc.length?'':'none';$('#soonRow').innerHTML=sc.map(function(c){return '<div class="mini soonc" onclick="soon(\''+c.id+'\')"><img src="'+c.img+'" alt="'+esc(c.name)+'" loading="lazy"><i>Coming soon</i><b>'+esc(c.name)+'</b><span>Launching shortly</span></div>'}).join('');
   ['rowSalon','rowClean','rowRepair'].forEach(function(id,k){var el=$('#'+id),r=rows[k],hd=el.previousElementSibling;if(!r||!r[1].length){el.style.display='none';hd.style.display='none';return}
     el.style.display='';hd.style.display='';hd.querySelector('h3').textContent=r[0];el.innerHTML=r[1].map(miniCard).join('')});
   var a=addrs[selAddr];$('#dLoc').textContent=a?a.tag+' – '+a.address:'Select location';$('#locLabel').textContent=a?a.tag:'Select location';$('#locText').textContent=a?a.address:'Tap to add your service address';
