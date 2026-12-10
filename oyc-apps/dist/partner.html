@@ -115,6 +115,8 @@ body{background:#f2f2f2}
 .doc em{display:none;position:absolute;left:6px;right:6px;bottom:6px;background:rgba(17,17,17,.75);color:#fff;font-style:normal;font-size:11px;font-weight:700;border-radius:8px;padding:4px}
 .doc.ok{border:2px solid var(--ok)}.doc.ok img,.doc.ok em{display:block}.doc.ok span{display:none}
 .doc.busy{opacity:.5}
+#s-reg .bad{border-color:#c2341f!important;box-shadow:0 0 0 3px #fdecea}
+#rSkills.bad{border:1px solid #c2341f;border-radius:12px;padding:6px}
 /* ---------- TABLET ---------- */
 @media(min-width:768px){
  body{background:#f6f6f6}
@@ -189,7 +191,8 @@ body{background:#f2f2f2}
     <label class="lbl">Area you work in</label><input class="inp" id="rZone" placeholder="e.g. Kukatpally, Madhapur, Gachibowli">
     <label class="lbl">Experience / notes</label><textarea class="inp" id="rNotes" placeholder="Years of experience, tools you have…"></textarea>
     <label class="lbl">Create a 4-digit PIN</label><input class="inp pin" id="rPin" type="password" inputmode="numeric" maxlength="4" placeholder="••••">
-    <button class="btn block" style="margin-top:20px" onclick="register(this)">Submit registration</button>
+    <div id="regErr" style="display:none;margin-top:18px;background:#fdecea;color:#c2341f;border:1px solid #f5c2bc;border-radius:10px;padding:12px 14px;font-size:14px;font-weight:600"></div>
+    <button class="btn block" style="margin-top:14px" onclick="register(this)">Submit registration</button>
     <p class="muted small" style="margin-top:10px">OYC will call you to verify your documents before you start receiving jobs. By registering you agree to our <a href="https://onyourcall.in/privacy" style="text-decoration:underline">Privacy Policy</a>.</p>
   </div>
 </section>
@@ -587,13 +590,28 @@ var regDocs={};
 function fmtAadhaar(i){var d=i.value.replace(/\D/g,'').slice(0,12);i.value=d.replace(/(\d{4})(?=\d)/g,'$1 ')}
 function shrink(file,max){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){var sc=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.8))};im.onerror=rej;im.src=r.result};r.onerror=rej;r.readAsDataURL(file)})}
 function pickDoc(k,inp){var f=inp.files&&inp.files[0];if(!f)return;if(!/^image\//.test(f.type))return toast('Please choose a photo (JPG or PNG)');var t=$('#d-'+k);t.classList.add('busy');
-  shrink(f,k==='photo'?700:1400).then(function(d){regDocs[k]=d;t.querySelector('img').src=d;t.classList.remove('busy');t.classList.add('ok')}).catch(function(){t.classList.remove('busy');toast('Could not read this photo. Please try another one.')})}
-function drawReg(){fillIcons($('#s-reg'));$('#rSkills').innerHTML=['ac','elec','plumb','carp'].map(catOf).map(function(c){return '<span class="chip" onclick="this.classList.toggle(\'on\')">'+esc(c.name)+'</span>'}).join('')}
-function register(btn){var sk=$$('#rSkills .chip.on').map(function(c){return c.textContent});var adh=$('#rAadhaar').value.replace(/\D/g,'');
-  if(adh.length!==12)return toast('Enter your 12-digit Aadhaar number');if(!regDocs.photo)return toast('Upload your passport size photo');if(!regDocs.aadhaarFront||!regDocs.aadhaarBack)return toast('Upload both sides of your Aadhaar card');if(!sk.length)return toast('Select the services you offer');
-  busy(btn,true,'Uploading documents…');api('partnerApply',{partner:{name:$('#rName').value.trim(),phone:$('#rPhone').value,pin:$('#rPin').value.trim(),skills:sk.join(', '),zone:$('#rZone').value.trim(),notes:$('#rNotes').value.trim(),aadhaar:adh,docs:regDocs}})
-  .then(function(){busy(btn,false);alert('Thank you! Your registration is submitted. OYC will call you to verify and activate your account.');location.href=waLink(OYC.WA,'Hi OYC, I have registered as a service partner. Name: '+$('#rName').value.trim()+', Mobile: '+oycDigits($('#rPhone').value)+', Services: '+sk.join(', '))})
-  .catch(function(e){busy(btn,false);toast(e.message)})}
+  shrink(f,k==='photo'?700:1400).then(function(d){regDocs[k]=d;t.querySelector('img').src=d;t.classList.remove('busy');t.classList.add('ok');t.classList.remove('bad')}).catch(function(){t.classList.remove('busy');toast('Could not read this photo. Please try another one.')})}
+function drawReg(){fillIcons($('#s-reg'));$$('#s-reg input,#s-reg textarea').forEach(function(x){x.addEventListener('input',function(){x.classList.remove('bad')})});$('#rSkills').innerHTML=['ac','elec','plumb','carp'].map(catOf).map(function(c){return '<span class="chip" onclick="this.classList.toggle(\'on\')">'+esc(c.name)+'</span>'}).join('')}
+function regErr(msg,sel){var b=$('#regErr');b.innerHTML=msg?'⚠ '+esc(msg):'';b.style.display=msg?'block':'none';
+  $$('#s-reg .bad').forEach(function(x){x.classList.remove('bad')});
+  if(sel){var el=$(sel);if(el){el.classList.add('bad');el.scrollIntoView({behavior:'smooth',block:'center'})}}else if(msg)b.scrollIntoView({behavior:'smooth',block:'center'});
+  if(msg)toast(msg);return false}
+function register(btn){var sk=$$('#rSkills .chip.on').map(function(c){return c.textContent}),adh=$('#rAadhaar').value.replace(/\D/g,''),ph=oycDigits($('#rPhone').value),pin=$('#rPin').value.trim();
+  if($('#rName').value.trim().length<2)return regErr('Please enter your full name','#rName');
+  if(ph.length!==10)return regErr('Please enter your 10-digit mobile number','#rPhone');
+  if(adh.length!==12)return regErr('Please enter your 12-digit Aadhaar number','#rAadhaar');
+  if(!regDocs.photo)return regErr('Please upload your passport size photo','#d-photo');
+  if(!regDocs.aadhaarFront)return regErr('Please upload the front of your Aadhaar card','#d-aadhaarFront');
+  if(!regDocs.aadhaarBack)return regErr('Please upload the back of your Aadhaar card','#d-aadhaarBack');
+  if(!sk.length)return regErr('Please tap at least one service you offer','#rSkills');
+  if(!/^\d{4}$/.test(pin))return regErr('Please create a 4-digit PIN (numbers only)','#rPin');
+  regErr('');busy(btn,true,'Uploading documents… please wait');
+  var done=false,slow=setTimeout(function(){if(!done){var b=$('#regErr');b.style.display='block';b.style.background='#fff4e0';b.style.color='#b26a00';b.style.borderColor='#f3d19c';b.textContent='Still uploading your photos… this can take up to a minute on slow internet. Please keep this page open.'}},12000);
+  api('partnerApply',{partner:{name:$('#rName').value.trim(),phone:ph,pin:pin,skills:sk.join(', '),zone:$('#rZone').value.trim(),notes:$('#rNotes').value.trim(),aadhaar:adh,docs:regDocs}})
+  .then(function(){done=true;clearTimeout(slow);busy(btn,false);regErr('');var tt=$('#toast');if(tt)tt.className='';
+    $('#s-reg .blk').innerHTML='<div style="text-align:center;padding:30px 10px"><div style="width:76px;height:76px;border-radius:50%;background:var(--ok);color:#fff;display:grid;place-items:center;margin:0 auto 14px">'+ic('check',40,3)+'</div><h2 style="font-size:22px">Registration submitted!</h2><p class="muted" style="margin:8px 0 18px">Thank you. OYC will call you on <b>'+esc(ph)+'</b> to verify your documents. You can log in once your account is approved.</p><a class="btn wa block" href="'+waLink(OYC.WA,'Hi OYC, I have registered as a service partner. Name: '+$('#rName').value.trim()+', Mobile: '+ph+', Services: '+sk.join(', '))+'" target="_blank" rel="noopener">'+WA_SVG+' Tell OYC on WhatsApp</a><button class="btn line block" style="margin-top:10px" onclick="location.reload()">Back to login</button></div>';
+    window.scrollTo(0,0)})
+  .catch(function(e){done=true;clearTimeout(slow);busy(btn,false);var b=$('#regErr');b.style.background='#fdecea';b.style.color='#c2341f';b.style.borderColor='#f5c2bc';regErr((e&&e.message)||'Could not submit. Please check your internet and try again.')})}
 var trk={id:null,w:null,last:0};
 function startTrack(id){if(trk.id===id)return;stopTrack();trk.id=id;
   if(oycNative()){try{var BG=window._bg||(window._bg=window.Capacitor.registerPlugin('BackgroundGeolocation'));
